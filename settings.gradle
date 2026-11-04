@@ -1,0 +1,55 @@
+// plugins.gradle.org 与 maven.neoforged.net 在开发机上不可达。
+// neoforged.forgecdn.net 是官方 CDN 镜像，构件完整（含 neoform-runtime 与 MDG 插件）。
+pluginManagement {
+    repositories {
+        maven {
+            name = 'NeoForgedCDN'
+            url = 'https://neoforged.forgecdn.net/releases/'
+        }
+        maven {
+            name = 'AliyunGradlePlugin'
+            url = 'https://maven.aliyun.com/repository/gradle-plugin'
+        }
+        maven {
+            name = 'AliyunPublic'
+            url = 'https://maven.aliyun.com/repository/public'
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'ollamanpc'
+
+// ---------------------------------------------------------------
+// 仓库重定向：ModDevGradle 会在 apply 阶段自己注入指向
+// maven.neoforged.net 的仓库，光靠上面的 pluginManagement 拦不住。
+// 这里在 projectsLoaded 时把任何含该主机名的仓库原地改写到 CDN 镜像——
+// 只替换主机名、保留路径，所以 /releases/ 和 /mojang-meta/ 都能正确命中。
+// 有了这段，正常构建不再需要 -I init.gradle。（init.gradle 保留作备用。）
+// ---------------------------------------------------------------
+def OLD_HOST = 'maven.neoforged.net'
+def NEW_HOST = 'neoforged.forgecdn.net'
+def rewriteNeo = { repo ->
+    if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+        def url = repo.url?.toString() ?: ''
+        if (url.contains(OLD_HOST)) {
+            def rewritten = url.replace(OLD_HOST, NEW_HOST)
+            repo.setUrl(rewritten)
+            println "[mirror] ${repo.name}: ${url} -> ${rewritten}"
+        }
+    }
+}
+
+gradle.projectsLoaded { g ->
+    g.rootProject.allprojects { p ->
+        try {
+            p.buildscript.repositories.all(rewriteNeo)
+            p.buildscript.repositories.maven { name = 'neoforged-cdn-bs'; url = "https://${NEW_HOST}/releases/" }
+            p.repositories.all(rewriteNeo)
+            p.repositories.maven { name = 'neoforged-cdn'; url = "https://${NEW_HOST}/releases/" }
+        } catch (Exception e) {
+            println "[mirror] skipped ${p.name}: ${e.message}"
+        }
+    }
+}

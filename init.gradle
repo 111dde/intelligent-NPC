@@ -1,0 +1,56 @@
+// init.gradle -- 把不可达的 NeoForge 官方仓库重定向到 ForgeCDN 镜像。
+//
+// 用法：gradlew -I init.gradle <task>
+// 或复制到 %GRADLE_USER_HOME%\init.d\mirrors.gradle 让其对所有项目自动生效。
+//
+// 背景：maven.neoforged.net 在本机网络下完全不可达（DNS 被污染，真实 IP 亦连不通）。
+// 实测 https://neoforged.forgecdn.net/ 是官方 CDN 镜像，构件完整。
+//
+// 注意：这里只替换 **主机名**，保留原始路径（/releases/、/mojang-meta/ 等）。
+// 早期写法把整个 URL 换成 releases 镜像，会把 mojang-meta 也一起带偏，属于 bug。
+
+def OLD_HOST = 'maven.neoforged.net'
+def NEW_HOST = 'neoforged.forgecdn.net'
+def CDN_REPO = "https://${NEW_HOST}/releases/"
+def ALIYUN_PLUGIN = 'https://maven.aliyun.com/repository/gradle-plugin'
+def ALIYUN_PUBLIC = 'https://maven.aliyun.com/repository/public'
+
+// 原地改写仓库 URL，不新增/不删除，因此不会打乱仓库优先级。
+// repositories.all {} 对「已存在的」和「之后新增的」仓库都会回调，
+// 所以 ModDevGradle 在 apply 阶段注入的仓库同样能被捕获。
+def rewriteNeo = { repo ->
+    if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+        def u = repo.url?.toString() ?: ''
+        if (u.contains(OLD_HOST)) {
+            def nu = u.replace(OLD_HOST, NEW_HOST)
+            repo.setUrl(nu)
+            println "[init.gradle] rewrite '${repo.name}': ${u} -> ${nu}"
+        }
+    }
+}
+
+// beforeSettings 早于 settings 脚本中的 plugins {} 解析，是注入插件镜像的唯一可靠时机
+gradle.beforeSettings { settings ->
+    def pm = settings.pluginManagement.repositories
+    pm.all(rewriteNeo)
+    pm.maven { name = 'neoforged-cdn'; url = CDN_REPO }
+    pm.maven { name = 'aliyun-gradle-plugin'; url = ALIYUN_PLUGIN }
+    pm.maven { name = 'aliyun-public'; url = ALIYUN_PUBLIC }
+}
+
+gradle.settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.all(rewriteNeo)
+}
+
+gradle.projectsLoaded { g ->
+    g.rootProject.allprojects { p ->
+        try {
+            p.buildscript.repositories.all(rewriteNeo)
+            p.buildscript.repositories.maven { name = 'neoforged-cdn-bs'; url = CDN_REPO }
+            p.repositories.all(rewriteNeo)
+            p.repositories.maven { name = 'neoforged-cdn'; url = CDN_REPO }
+        } catch (Exception e) {
+            println "[init.gradle] skip ${p.name}: ${e.message}"
+        }
+    }
+}

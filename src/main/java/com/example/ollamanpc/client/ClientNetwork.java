@@ -1,0 +1,49 @@
+package com.example.ollamanpc.client;
+
+import com.example.ollamanpc.OllamaNpcMod;
+import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.network.ModNetwork;
+import com.example.ollamanpc.network.NpcDialoguePayload;
+import com.example.ollamanpc.network.NpcReactionPayload;
+import com.example.ollamanpc.network.NpcReplyPayload;
+import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/** Client-bound payloads. Separate from ModNetwork so a dedicated server never loads this. */
+@EventBusSubscriber(modid = OllamaNpcMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class ClientNetwork {
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(ModNetwork.PROTOCOL_VERSION);
+        registrar.playToClient(NpcDialoguePayload.TYPE, NpcDialoguePayload.CODEC, ClientNetwork::onDialogue);
+        registrar.playToClient(NpcReplyPayload.TYPE, NpcReplyPayload.CODEC, ClientNetwork::onReply);
+        registrar.playToClient(NpcReactionPayload.TYPE, NpcReactionPayload.CODEC, ClientNetwork::onReaction);
+    }
+
+    private static void onDialogue(NpcDialoguePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> DialogueClient.openPanel(payload));
+    }
+
+    private static void onReply(NpcReplyPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> DialogueClient.appendReply(payload));
+    }
+
+    private static void onReaction(NpcReactionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.level != null
+                    && minecraft.level.getEntity(payload.entityId()) instanceof AiNpcEntity npc) {
+                npc.triggerAnim("main", payload.reaction());
+            }
+        });
+    }
+
+    private ClientNetwork() {
+    }
+}

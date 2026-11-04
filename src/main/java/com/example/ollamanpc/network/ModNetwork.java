@@ -1,0 +1,30 @@
+package com.example.ollamanpc.network;
+
+import com.example.ollamanpc.OllamaNpcMod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/**
+ * Server-bound payloads only. Client-bound ones are registered by
+ * client.ClientNetwork so a dedicated server never touches a client-only class.
+ */
+@EventBusSubscriber(modid = OllamaNpcMod.MODID, bus = EventBusSubscriber.Bus.MOD)
+public final class ModNetwork {
+
+    public static final String PROTOCOL_VERSION = "1";
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
+        registrar.playToServer(ChatToNpcPayload.TYPE, ChatToNpcPayload.CODEC, ServerChatHandler::handle);
+        registrar.playToServer(OpenDialoguePayload.TYPE, OpenDialoguePayload.CODEC,
+                ServerDialogueHandler::handle);
+        registrar.playToServer(NpcActionPayload.TYPE, NpcActionPayload.CODEC,
+                ServerActionHandler::handle);
+    }
+
+    private ModNetwork() {
+    }
+}

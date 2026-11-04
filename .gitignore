@@ -1,0 +1,38 @@
+# Gradle
+.gradle/
+build/
+out/
+classes/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.eclipse
+.classpath
+.project
+.settings/
+bin/
+
+# Minecraft / NeoForge run
+run/
+runs/
+
+# Logs and local test output
+*.log
+*.console.txt
+*.results.txt
+hs_err_pid*
+replay_pid*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Java
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar

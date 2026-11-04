@@ -1,0 +1,148 @@
+package com.example.ollamanpc.config;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+public final class ModConfig {
+
+    public static final ModConfigSpec SPEC;
+
+    private static final ModConfigSpec.ConfigValue<String> BASE_URL;
+    private static final ModConfigSpec.ConfigValue<String> MODEL;
+    private static final ModConfigSpec.ConfigValue<String> SYSTEM_PROMPT;
+    private static final ModConfigSpec.IntValue TIMEOUT_SECONDS;
+    private static final ModConfigSpec.IntValue MAX_HISTORY_TURNS;
+    private static final ModConfigSpec.IntValue SPEECH_TTL_TICKS;
+
+    private static final ModConfigSpec.DoubleValue AFFINITY_INITIAL;
+    private static final ModConfigSpec.DoubleValue AFFINITY_PER_MESSAGE;
+    private static final ModConfigSpec.DoubleValue AFFINITY_GIFT_LIKED;
+    private static final ModConfigSpec.DoubleValue AFFINITY_GIFT_NEUTRAL;
+    private static final ModConfigSpec.DoubleValue AFFINITY_GIFT_DISLIKED;
+    private static final ModConfigSpec.DoubleValue AFFINITY_TOUCH_OUTDOOR;
+    private static final ModConfigSpec.DoubleValue AFFINITY_TOUCH_SHELTERED;
+    private static final ModConfigSpec.DoubleValue AFFINITY_TOUCH_VILLAGE;
+    private static final ModConfigSpec.DoubleValue AFFINITY_TOUCH_COMBAT;
+    private static final ModConfigSpec.DoubleValue AFFINITY_COMPANION_PER_MINUTE;
+
+    private static final ModConfigSpec.DoubleValue MOB_DAMAGE_MULTIPLIER;
+    private static final ModConfigSpec.DoubleValue ENVIRONMENT_DAMAGE_MULTIPLIER;
+    private static final ModConfigSpec.DoubleValue MIN_HEALTH;
+
+    private static final ModConfigSpec.BooleanValue SPAWN_ON_WORLD_START;
+    private static final ModConfigSpec.IntValue SPAWN_OFFSET;
+
+    static {
+        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+
+        builder.comment("Ollama connection settings").push("ollama");
+        BASE_URL = builder.comment("Ollama base URL, no trailing slash")
+                .define("baseUrl", "http://127.0.0.1:11434");
+        MODEL = builder.comment("Model name exactly as shown by 'ollama list'")
+                .define("model", "qwen2.5_7B:latest");
+        TIMEOUT_SECONDS = builder.comment("Per-request timeout in seconds")
+                .defineInRange("timeoutSeconds", 120, 5, 600);
+        builder.pop();
+
+        builder.comment("Dialogue settings").push("dialogue");
+        SYSTEM_PROMPT = builder.comment("Fallback persona, used only if a persona ships without a prompt")
+                .define("systemPrompt",
+                        "你是一个 Minecraft 世界里的村民 NPC。只输出你要说的话本身，"
+                                + "不要旁白、不要动作描写、不要引号，用中文，不超过 40 字。");
+        MAX_HISTORY_TURNS = builder.comment("How many past rounds to send")
+                .defineInRange("maxHistoryTurns", 6, 0, 32);
+        SPEECH_TTL_TICKS = builder.comment("How long the NPC keeps its current line (ticks)")
+                .defineInRange("speechTtlTicks", 200, 20, 12000);
+        builder.pop();
+
+        builder.comment("How fast affinity grows. Range is 0.0 - 100.0.",
+                        "Tuned slow on purpose: the top tier should take many sessions to reach.")
+                .push("affinity");
+        AFFINITY_INITIAL = builder.comment("Starting affinity of a freshly spawned NPC")
+                .defineInRange("initial", 10.0D, 0.0D, 100.0D);
+        AFFINITY_PER_MESSAGE = builder.comment("Per line of dialogue")
+                .defineInRange("perMessage", 0.2D, 0.0D, 10.0D);
+        AFFINITY_GIFT_LIKED = builder.comment("Gift it likes (flowers)")
+                .defineInRange("giftLiked", 1.0D, -100.0D, 100.0D);
+        AFFINITY_GIFT_NEUTRAL = builder.comment("Gift it is indifferent to")
+                .defineInRange("giftNeutral", 0.5D, -100.0D, 100.0D);
+        AFFINITY_GIFT_DISLIKED = builder.comment("Gift it hates (rotten flesh, wither rose)")
+                .defineInRange("giftDisliked", -2.0D, -100.0D, 100.0D);
+        AFFINITY_TOUCH_OUTDOOR = builder.comment("Touching it out in the open")
+                .defineInRange("touchOutdoor", 0.5D, -100.0D, 100.0D);
+        AFFINITY_TOUCH_SHELTERED = builder.comment("Touching it under a roof, no sky above")
+                .defineInRange("touchSheltered", 1.5D, -100.0D, 100.0D);
+        AFFINITY_TOUCH_VILLAGE = builder.comment("Touching it in a village")
+                .defineInRange("touchVillage", 1.5D, -100.0D, 100.0D);
+        AFFINITY_TOUCH_COMBAT = builder.comment("Touching it while hostiles are nearby")
+                .defineInRange("touchCombat", 2.0D, -100.0D, 100.0D);
+        AFFINITY_COMPANION_PER_MINUTE = builder
+                .comment("Passive gain per minute spent near a player")
+                .defineInRange("companionPerMinute", 0.4D, 0.0D, 10.0D);
+        builder.pop();
+
+        builder.comment("How the companion takes damage.",
+                        "Players can never hurt it; the multipliers scale everything else.")
+                .push("protection");
+        MOB_DAMAGE_MULTIPLIER = builder
+                .comment("Damage from hostile mobs, as a fraction of normal")
+                .defineInRange("mobDamageMultiplier", 0.4D, 0.0D, 5.0D);
+        ENVIRONMENT_DAMAGE_MULTIPLIER = builder
+                .comment("Fall, lava, drowning... still hurts, heavily blunted")
+                .defineInRange("environmentDamageMultiplier", 0.15D, 0.0D, 5.0D);
+        MIN_HEALTH = builder
+                .comment("Health never drops below this. The companion does not die.")
+                .defineInRange("minHealth", 1.0D, 0.0D, 20.0D);
+        builder.pop();
+
+        builder.comment("Where the companion first appears.").push("spawn");
+        SPAWN_ON_WORLD_START = builder
+                .comment("Drop her next to the world spawn the first time a world loads.",
+                        "She is unique and persistent - this fires once per world.",
+                        "Turn off to spawn her manually with the spawn egg instead.")
+                .define("spawnOnWorldStart", true);
+        SPAWN_OFFSET = builder
+                .comment("How many blocks from the world spawn point she shows up")
+                .defineInRange("spawnOffset", 4, 0, 64);
+        builder.pop();
+
+        SPEC = builder.build();
+    }
+
+    public static Snapshot snapshot() {
+        if (!SPEC.isLoaded()) {
+            return fallback();
+        }
+        return new Snapshot(BASE_URL.get(), MODEL.get(), TIMEOUT_SECONDS.get(),
+                MAX_HISTORY_TURNS.get(), SPEECH_TTL_TICKS.get(), SYSTEM_PROMPT.get(),
+                AFFINITY_INITIAL.get(), AFFINITY_PER_MESSAGE.get(),
+                AFFINITY_GIFT_LIKED.get(), AFFINITY_GIFT_NEUTRAL.get(), AFFINITY_GIFT_DISLIKED.get(),
+                AFFINITY_TOUCH_OUTDOOR.get(), AFFINITY_TOUCH_SHELTERED.get(),
+                AFFINITY_TOUCH_VILLAGE.get(), AFFINITY_TOUCH_COMBAT.get(),
+                AFFINITY_COMPANION_PER_MINUTE.get(),
+                MOB_DAMAGE_MULTIPLIER.get(), ENVIRONMENT_DAMAGE_MULTIPLIER.get(), MIN_HEALTH.get(),
+                SPAWN_ON_WORLD_START.get(), SPAWN_OFFSET.get());
+    }
+
+    private static Snapshot fallback() {
+        return new Snapshot("http://127.0.0.1:11434", "qwen2.5_7B:latest", 120, 6, 200,
+                "你是一个 Minecraft 世界里的村民 NPC。用中文回答，不超过 40 字。",
+                10.0D, 0.2D, 1.0D, 0.5D, -2.0D, 0.5D, 1.5D, 1.5D, 2.0D, 0.4D,
+                0.4D, 0.15D, 1.0D, true, 4);
+    }
+
+    public record Snapshot(String baseUrl, String model, int timeoutSeconds,
+                           int maxHistoryTurns, int speechTtlTicks, String systemPrompt,
+                           double affinityInitial, double affinityPerMessage,
+                           double affinityGiftLiked, double affinityGiftNeutral,
+                           double affinityGiftDisliked,
+                           double affinityTouchOutdoor, double affinityTouchSheltered,
+                           double affinityTouchVillage, double affinityTouchCombat,
+                           double affinityCompanionPerMinute,
+                           double mobDamageMultiplier, double environmentDamageMultiplier,
+                           double minHealth,
+                           boolean spawnOnWorldStart, int spawnOffset) {
+    }
+
+    private ModConfig() {
+    }
+}
