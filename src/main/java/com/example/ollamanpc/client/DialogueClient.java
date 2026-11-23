@@ -4,6 +4,7 @@ import com.example.ollamanpc.OllamaNpcMod;
 import com.example.ollamanpc.ai.ChatTurn;
 import com.example.ollamanpc.ai.Conversation;
 import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.network.CloseDialoguePayload;
 import com.example.ollamanpc.network.NpcDialoguePayload;
 import com.example.ollamanpc.network.NpcReplyPayload;
 import com.example.ollamanpc.network.OpenDialoguePayload;
@@ -58,6 +59,9 @@ public final class DialogueClient {
     }
 
     static void onScreenClosed() {
+        if (activeScreen != null) {
+            PacketDistributor.sendToServer(new CloseDialoguePayload(activeScreen.npcId()));
+        }
         activeScreen = null;
     }
 

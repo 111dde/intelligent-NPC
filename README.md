@@ -197,14 +197,18 @@ Minecraft 里的**本地大模型伙伴**：由本机 [Ollama](https://ollama.co
     spawnOffset = 4
 ```
 
+模型端点不跟存档走，写在安装目录的 `config/ollamanpc-common.toml`。旧存档里的 `[ollama]` 在这份文件还是默认值时仍然生效。把 `dialogue` 改成 `openai_compatible` 并打开 `[model.cloud]` 后，对话会发到该地址；密钥只从环境变量 `OLLAMA_NPC_API_KEY` 读取，不会写进配置或日志。云端开启时，对话内容会离开本机。
+
+`fallback = cloud` 时，主模型失败会再试一次云端，然后改用人设里的短句。`none` 不会去试云端，失败后直接说短句。对话超时默认 30 秒；本机模型第一次加载权重可以用更长的 `coldStartSeconds`。健康检查已经失败时，不会再干等整段超时。
+
 ## 常见问题
 
-**她说「(说不出话来)」。** 看聊天栏里的红色原因。常见情况是 Ollama 没开、`baseUrl` 错了、或 `model` 和 `ollama list` 不一致。默认超时是 120 秒，大模型第一次加载权重大时可以先把 `timeoutSeconds` 调高。
+**她说了一句很短的话，聊天栏是红色原因。** 模型没有接上，所以用了人设短句。常见情况是 Ollama 没开、`baseUrl` 错了、或 `model` 和 `ollama list` 不一致。对话超时默认 30 秒；第一次加载权重可以调 `coldStartSeconds`。
 
 **聊天发出去了，她没反应。** 准星要放在她身上，并且距离不超过 8 格。更远时聊天仍是普通公聊。右键对话的距离上限是 10 格，还需要看得到她。
 
 **世界上没有她。** 看 `spawnOnWorldStart` 是否为 `true`。出生点周围如果没有可站立的位置，这次会放弃，下次进入世界再试。日志里会有 `[OllamaNPC] no room for the companion`。也可以关掉自动生成，用刷怪蛋自己放。
 
-**想换模型。** 改该存档 `serverconfig/ollamanpc-server.toml` 的 `model`，保存后重新进入世界。不要改 Java 源码。
+**想换模型。** 改 `config/ollamanpc-common.toml` 的 `[model.ollama]`。如果这份文件还是默认值，存档里的旧 `[ollama]` 仍会生效。保存后重新进入世界。不要改 Java 源码。
 
 **想换角色或让她记住更久的事。** 当前版本还没有游戏内人设切换，也没有长期记忆。这两项在 [docs/Plan.md](docs/Plan.md) 的 P0。

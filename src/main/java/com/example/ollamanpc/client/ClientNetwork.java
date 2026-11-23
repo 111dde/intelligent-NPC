@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Client-bound payloads. Separate from ModNetwork so a dedicated server never loads this. */
-@EventBusSubscriber(modid = OllamaNpcMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = OllamaNpcMod.MODID, value = Dist.CLIENT)
 public final class ClientNetwork {
 
     @SubscribeEvent

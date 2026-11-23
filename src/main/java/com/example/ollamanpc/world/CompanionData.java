@@ -1,33 +1,94 @@
 package com.example.ollamanpc.world;
 
+import com.example.ollamanpc.OllamaNpcMod;
+import com.example.ollamanpc.entity.AiNpcEntity;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import javax.annotation.Nullable;
+import java.util.UUID;
+
 /**
- * One flag per world: has the companion already been placed?
- * <p>
- * A new world gets a new file, so each save gets its own companion, while
- * reloading the same world never produces a second one.
+ * Per-world companion record. The spawned flag is the 0.1.x contract; later
+ * fields locate her after her chunk unloads and remember which player she is
+ * bound to. Missing fields on old saves stay empty until she next loads.
  */
 public final class CompanionData extends SavedData {
 
+    public static final String DATA_NAME = "ollamanpc_companion";
+
     private static final String KEY_SPAWNED = "Spawned";
+    private static final String KEY_COMPANION_UUID = "CompanionUuid";
+    private static final String KEY_BOUND_PLAYER_UUID = "BoundPlayerUuid";
+    private static final String KEY_DIMENSION = "Dimension";
+    private static final String KEY_HAS_POS = "HasLocation";
+    private static final String KEY_LAST_X = "LastX";
+    private static final String KEY_LAST_Y = "LastY";
+    private static final String KEY_LAST_Z = "LastZ";
+    private static final String KEY_LAST_SEEN = "LastSeenGameTime";
+    private static final String KEY_NEARBY = "BoundPlayerNearby";
+    private static final String KEY_PENDING_UNEASY = "PendingUneasy";
 
     public static final SavedData.Factory<CompanionData> FACTORY =
             new SavedData.Factory<>(CompanionData::new, CompanionData::load);
 
     private boolean spawned;
+    @Nullable
+    private UUID companionUuid;
+    @Nullable
+    private UUID boundPlayerUuid;
+    private String dimension = "";
+    private boolean hasPos;
+    private int lastX;
+    private int lastY;
+    private int lastZ;
+    private final AbsenceClock absence = new AbsenceClock();
+
+    public static CompanionData get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
+    }
 
     public static CompanionData load(CompoundTag tag, HolderLookup.Provider registries) {
         CompanionData data = new CompanionData();
         data.spawned = tag.getBoolean(KEY_SPAWNED);
+        if (tag.hasUUID(KEY_COMPANION_UUID)) {
+            data.companionUuid = tag.getUUID(KEY_COMPANION_UUID);
+        }
+        if (tag.hasUUID(KEY_BOUND_PLAYER_UUID)) {
+            data.boundPlayerUuid = tag.getUUID(KEY_BOUND_PLAYER_UUID);
+        }
+        data.dimension = tag.getString(KEY_DIMENSION);
+        data.hasPos = tag.getBoolean(KEY_HAS_POS);
+        data.lastX = tag.getInt(KEY_LAST_X);
+        data.lastY = tag.getInt(KEY_LAST_Y);
+        data.lastZ = tag.getInt(KEY_LAST_Z);
+        data.absence.load(
+                tag.getLong(KEY_LAST_SEEN),
+                tag.getBoolean(KEY_NEARBY),
+                tag.getBoolean(KEY_PENDING_UNEASY));
         return data;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putBoolean(KEY_SPAWNED, this.spawned);
+        if (this.companionUuid != null) {
+            tag.putUUID(KEY_COMPANION_UUID, this.companionUuid);
+        }
+        if (this.boundPlayerUuid != null) {
+            tag.putUUID(KEY_BOUND_PLAYER_UUID, this.boundPlayerUuid);
+        }
+        tag.putString(KEY_DIMENSION, this.dimension);
+        tag.putBoolean(KEY_HAS_POS, this.hasPos);
+        tag.putInt(KEY_LAST_X, this.lastX);
+        tag.putInt(KEY_LAST_Y, this.lastY);
+        tag.putInt(KEY_LAST_Z, this.lastZ);
+        tag.putLong(KEY_LAST_SEEN, this.absence.lastSeenGameTime());
+        tag.putBoolean(KEY_NEARBY, this.absence.nearby());
+        tag.putBoolean(KEY_PENDING_UNEASY, this.absence.pendingUneasy());
         return tag;
     }
 
@@ -36,7 +97,101 @@ public final class CompanionData extends SavedData {
     }
 
     public void markSpawned() {
+        if (this.spawned) {
+            return;
+        }
         this.spawned = true;
         setDirty();
+    }
+
+    @Nullable
+    public UUID companionUuid() {
+        return this.companionUuid;
+    }
+
+    @Nullable
+    public UUID boundPlayerUuid() {
+        return this.boundPlayerUuid;
+    }
+
+    public String dimension() {
+        return this.dimension;
+    }
+
+    @Nullable
+    public BlockPos lastPos() {
+        return this.hasPos ? new BlockPos(this.lastX, this.lastY, this.lastZ) : null;
+    }
+
+    public long lastSeenGameTime() {
+        return this.absence.lastSeenGameTime();
+    }
+
+    public AbsenceClock absence() {
+        return this.absence;
+    }
+
+    /** First caller wins. Returns true if {@code playerId} is (now) the bound player. */
+    public boolean bindIfAbsent(UUID playerId) {
+        if (playerId == null) {
+            return false;
+        }
+        if (this.boundPlayerUuid == null) {
+            this.boundPlayerUuid = playerId;
+            setDirty();
+            OllamaNpcMod.LOGGER.info("[OllamaNPC] bound companion to player {}", playerId);
+            return true;
+        }
+        return this.boundPlayerUuid.equals(playerId);
+    }
+
+    public void recordLocation(AiNpcEntity npc) {
+        UUID id = npc.getUUID();
+        String dim = npc.level().dimension().location().toString();
+        BlockPos pos = npc.blockPosition();
+        if (id.equals(this.companionUuid)
+                && dim.equals(this.dimension)
+                && this.hasPos
+                && pos.getX() == this.lastX
+                && pos.getY() == this.lastY
+                && pos.getZ() == this.lastZ) {
+            return;
+        }
+        this.companionUuid = id;
+        this.dimension = dim;
+        this.hasPos = true;
+        this.lastX = pos.getX();
+        this.lastY = pos.getY();
+        this.lastZ = pos.getZ();
+        setDirty();
+    }
+
+    public void onProximity(long gameTime, boolean nearby, int uneasyAfterSeconds) {
+        boolean pending = this.absence.pendingUneasy();
+        boolean wasNearby = this.absence.nearby();
+        long lastSeen = this.absence.lastSeenGameTime();
+        this.absence.onProximity(gameTime, nearby, Math.max(1, uneasyAfterSeconds) * 20L);
+        if (pending != this.absence.pendingUneasy()
+                || wasNearby != this.absence.nearby()
+                || lastSeen != this.absence.lastSeenGameTime()) {
+            setDirty();
+        }
+    }
+
+    public void consumeReturn(long gameTime) {
+        this.absence.consumeReturn(gameTime);
+        setDirty();
+    }
+
+    public String describe() {
+        String pos = this.hasPos
+                ? this.lastX + "," + this.lastY + "," + this.lastZ
+                : "?";
+        return "uuid=" + this.companionUuid
+                + " dim=" + (this.dimension.isEmpty() ? "?" : this.dimension)
+                + " pos=" + pos
+                + " bound=" + this.boundPlayerUuid
+                + " lastSeen=" + this.absence.lastSeenGameTime()
+                + " pendingUneasy=" + this.absence.pendingUneasy();
     }
 }

@@ -10,10 +10,10 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * Server-bound payloads only. Client-bound ones are registered by
  * client.ClientNetwork so a dedicated server never touches a client-only class.
  */
-@EventBusSubscriber(modid = OllamaNpcMod.MODID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = OllamaNpcMod.MODID)
 public final class ModNetwork {
 
-    public static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -23,6 +23,8 @@ public final class ModNetwork {
                 ServerDialogueHandler::handle);
         registrar.playToServer(NpcActionPayload.TYPE, NpcActionPayload.CODEC,
                 ServerActionHandler::handle);
+        registrar.playToServer(CloseDialoguePayload.TYPE, CloseDialoguePayload.CODEC,
+                ServerCloseDialogueHandler::handle);
     }
 
     private ModNetwork() {

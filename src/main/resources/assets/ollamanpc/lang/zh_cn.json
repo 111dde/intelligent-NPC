@@ -1,4 +1,25 @@
 {
   "entity.ollamanpc.ai_npc": "AI 村民",
-  "item.ollamanpc.ai_npc_spawn_egg": "AI 村民刷怪蛋"
+  "item.ollamanpc.ai_npc_spawn_egg": "AI 村民刷怪蛋",
+  "message.ollamanpc.already_here": "她已经在这里了。",
+  "message.ollamanpc.not_your_companion": "她只认那个人。",
+  "command.ollamanpc.where": "伙伴定位：%s",
+  "command.ollamanpc.recall.empty": "她还没有记下任何事。",
+  "command.ollamanpc.recall.header": "她记得 %s 件事：",
+  "command.ollamanpc.memory.cleared": "已清空长期记忆。",
+  "command.ollamanpc.persona.unknown": "没有叫 %s 的人设。",
+  "command.ollamanpc.persona.set": "现在的人设是%s。",
+  "command.ollamanpc.affinity.set": "好感已设为 %s。",
+  "command.ollamanpc.mood.set": "心情已设为 %s。",
+  "command.ollamanpc.not_loaded": "她所在的区块还没加载。走近一点，或看 /ollamanpc where。",
+  "message.ollamanpc.model.unreachable_local": "连不上本机 Ollama。",
+  "message.ollamanpc.model.unreachable_cloud": "连不上云端模型。",
+  "message.ollamanpc.model.auth": "云端鉴权失败。请检查环境变量里的密钥，密钥不会写进日志。",
+  "message.ollamanpc.model.missing_key": "没有读到云端密钥。请设置环境变量 OLLAMA_NPC_API_KEY。",
+  "message.ollamanpc.model.cloud_disabled": "云端模型没有启用。",
+  "message.ollamanpc.model.http": "模型服务返回了错误。",
+  "message.ollamanpc.model.bad_response": "模型服务的回复无法解析。",
+  "message.ollamanpc.model.unknown": "模型请求失败。",
+  "message.ollamanpc.model.queued": "先记下这句，上一句还没说完。",
+  "message.ollamanpc.model.budget": "她这会儿接不住更多话。"
 }

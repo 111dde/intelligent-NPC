@@ -30,10 +30,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * settling, by which time the chunks that could hold an existing companion are
  * really in memory.
  */
-@EventBusSubscriber(modid = OllamaNpcMod.MODID, bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = OllamaNpcMod.MODID)
 public final class CompanionSpawner {
-
-    private static final String DATA_NAME = "ollamanpc_companion";
 
     /** Candidate directions tried at each radius. */
     private static final int DIRECTIONS = 8;
@@ -104,16 +102,12 @@ public final class CompanionSpawner {
      * "placed once" means "still out there somewhere", loaded or not.
      */
     public static boolean hasCompanion(MinecraftServer server) {
-        return data(server.overworld()).hasSpawned() || findExisting(server) != null;
-    }
-
-    private static CompanionData data(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(CompanionData.FACTORY, DATA_NAME);
+        return CompanionData.get(server).hasSpawned() || findExisting(server) != null;
     }
 
     private static void settle(MinecraftServer server) {
         ServerLevel overworld = server.overworld();
-        CompanionData data = data(overworld);
+        CompanionData data = CompanionData.get(server);
         if (data.hasSpawned()) {
             return;
         }
@@ -122,9 +116,9 @@ public final class CompanionSpawner {
 
         AiNpcEntity existing = findExisting(server);
         if (existing != null) {
-            data.markSpawned();
-            OllamaNpcMod.LOGGER.info("[OllamaNPC] adopted the companion already at {}",
-                    existing.blockPosition());
+            CompanionTracker.adopt(existing);
+            OllamaNpcMod.LOGGER.info("[OllamaNPC] adopted the companion already at {} ({})",
+                    existing.blockPosition(), data.describe());
             return;
         }
 
@@ -136,8 +130,9 @@ public final class CompanionSpawner {
             OllamaNpcMod.LOGGER.warn("[OllamaNPC] no room for the companion near {}, will retry", center);
             return;
         }
-        data.markSpawned();
-        OllamaNpcMod.LOGGER.info("[OllamaNPC] companion placed at {}", placed.blockPosition());
+        CompanionTracker.adopt(placed);
+        OllamaNpcMod.LOGGER.info("[OllamaNPC] companion placed at {} ({})",
+                placed.blockPosition(), data.describe());
     }
 
     /** Pulls in the chunks around each player, where an existing companion would be. */

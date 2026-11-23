@@ -2,6 +2,7 @@ package com.example.ollamanpc.network;
 
 import com.example.ollamanpc.ai.NpcInteractions;
 import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.world.CompanionTracker;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -20,7 +21,10 @@ public final class ServerActionHandler {
             if (!(entity instanceof AiNpcEntity npc)) {
                 return;
             }
-            if (player.distanceTo(npc) > MAX_DISTANCE) {
+            if (player.distanceTo(npc) > MAX_DISTANCE || !player.hasLineOfSight(npc)) {
+                return;
+            }
+            if (!CompanionTracker.tryAuthorize(player, npc)) {
                 return;
             }
             NpcInteractions.perform(player, npc, payload.action());

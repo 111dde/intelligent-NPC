@@ -1,6 +1,8 @@
 package com.example.ollamanpc.network;
 
+import com.example.ollamanpc.ai.memory.Sessions;
 import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.world.CompanionTracker;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -22,6 +24,10 @@ public final class ServerDialogueHandler {
             }
             if (player.distanceTo(npc) > MAX_DISTANCE || !player.hasLineOfSight(npc)) {
                 return;
+            }
+            if (CompanionTracker.mayWrite(player, npc)) {
+                CompanionTracker.tryAuthorize(player, npc);
+                Sessions.begin(npc);
             }
             PacketDistributor.sendToPlayer(player,
                     new NpcDialoguePayload(npc.getId(), npc.conversation().toJson(40)));

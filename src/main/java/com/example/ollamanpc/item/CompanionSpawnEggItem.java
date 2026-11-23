@@ -34,7 +34,7 @@ public class CompanionSpawnEggItem extends SpawnEggItem {
                 && level instanceof ServerLevel serverLevel
                 && CompanionSpawner.hasCompanion(serverLevel.getServer())) {
             player.displayClientMessage(Component
-                    .literal("她已经在这里了。")
+                    .translatable("message.ollamanpc.already_here")
                     .withStyle(ChatFormatting.GRAY), true);
             return InteractionResultHolder.fail(stack);
         }

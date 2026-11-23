@@ -1,5 +1,6 @@
 package com.example.ollamanpc;
 
+import com.example.ollamanpc.config.ModelConfig;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.registry.ModEntities;
 import com.example.ollamanpc.registry.ModItems;
@@ -20,9 +21,10 @@ public class OllamaNpcMod {
         ModEntities.ENTITY_TYPES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
 
-        // SERVER config lives in <world>/serverconfig/ollamanpc-server.toml,
-        // so the API-facing settings stay on the server in multiplayer.
+        // Gameplay stays with the world. Model endpoints stay with this installation,
+        // so a shared save does not carry a cloud URL or a key variable name.
         modContainer.registerConfig(Type.SERVER, ModConfig.SPEC);
+        modContainer.registerConfig(Type.COMMON, ModelConfig.SPEC);
 
         LOGGER.info("[OllamaNPC] mod constructed, registries attached");
     }

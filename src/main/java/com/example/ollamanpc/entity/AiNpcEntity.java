@@ -1,9 +1,16 @@
 package com.example.ollamanpc.entity;
 
 import com.example.ollamanpc.ai.Conversation;
+import com.example.ollamanpc.ai.NpcBrain;
+import com.example.ollamanpc.ai.QueuedTalk;
+import com.example.ollamanpc.ai.RequestGate;
+import com.example.ollamanpc.ai.memory.DialogueSession;
+import com.example.ollamanpc.ai.memory.RoleState;
+import com.example.ollamanpc.ai.memory.Sessions;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.persona.Persona;
 import com.example.ollamanpc.persona.PersonaRegistry;
+import com.example.ollamanpc.world.CompanionTracker;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -29,6 +36,11 @@ import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
@@ -59,12 +71,25 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final Conversation conversation = new Conversation();
+    private final RoleState roleState = new RoleState();
+    private final DialogueSession session = new DialogueSession();
 
     private int speechTtl;
     private int companionTicks;
+    private final RequestGate requests = new RequestGate();
+    private final List<Runnable> budgetReleases = Collections.synchronizedList(new ArrayList<>());
+    /** Newest line waiting behind the in-flight call. Not saved. */
+    private QueuedTalk queued;
+    private final Object requestLock = new Object();
+    /**
+     * The model HTTP future. Cancelling the dialogue chain does not abort the
+     * socket, so this has to be that HTTP future. Not saved.
+     */
+    private volatile CompletableFuture<?> activeRequest;
 
     public AiNpcEntity(EntityType<? extends AiNpcEntity> type, Level level) {
         super(type, level);
+        this.setPersistenceRequired();
         applyPersonaName();
     }
 
@@ -207,6 +232,11 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     public void tick() {
         super.tick();
         if (!this.level().isClientSide) {
+            CompanionTracker.onNpcTick(this);
+            Sessions.tick(this);
+            if (this.requests.expired(this.level().getGameTime())) {
+                NpcBrain.abandon(this);
+            }
             tickCompanionAffinity();
             if (this.speechTtl > 0) {
                 this.speechTtl--;
@@ -223,6 +253,7 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
         tag.putString("Persona", personaId());
         tag.putInt("AffinityUnits", affinityUnits());
         tag.put("Conversation", this.conversation.save());
+        tag.put("RoleState", this.roleState.save());
     }
 
     @Override
@@ -236,11 +267,92 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
             setAffinityUnits(tag.getInt("Affinity") * AFFINITY_UNITS_PER_POINT);
         }
         this.conversation.load(tag.getList("Conversation", Tag.TAG_COMPOUND));
+        if (tag.contains("RoleState", Tag.TAG_COMPOUND)) {
+            this.roleState.load(tag.getCompound("RoleState"));
+        }
         applyPersonaName();
     }
 
     public Conversation conversation() {
         return this.conversation;
+    }
+
+    public RoleState roleState() {
+        return this.roleState;
+    }
+
+    public DialogueSession session() {
+        return this.session;
+    }
+
+    /**
+     * Remembers the HTTP future only while a request is still open.
+     * Returns false when the gate already closed, and does not keep the future.
+     */
+    public boolean trackIfOpen(CompletableFuture<?> request) {
+        synchronized (this.requestLock) {
+            if (!this.requests.isOpen()) {
+                return false;
+            }
+            this.activeRequest = request;
+            return true;
+        }
+    }
+
+    public boolean cancelRequest() {
+        CompletableFuture<?> current;
+        synchronized (this.requestLock) {
+            current = this.activeRequest;
+            this.activeRequest = null;
+        }
+        return current != null && current.cancel(true);
+    }
+
+    public RequestGate requests() {
+        return this.requests;
+    }
+
+    public Object requestLock() {
+        return this.requestLock;
+    }
+
+    public void queueLatest(QueuedTalk talk) {
+        this.queued = talk;
+    }
+
+    public QueuedTalk pollQueued() {
+        QueuedTalk current = this.queued;
+        this.queued = null;
+        return current;
+    }
+
+    public void clearQueued() {
+        this.queued = null;
+    }
+
+    public void trackBudget(Runnable release) {
+        if (release != null) {
+            this.budgetReleases.add(release);
+        }
+    }
+
+    public void releaseBudgets() {
+        List<Runnable> copy;
+        synchronized (this.budgetReleases) {
+            copy = new ArrayList<>(this.budgetReleases);
+            this.budgetReleases.clear();
+        }
+        for (Runnable release : copy) {
+            release.run();
+        }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide()) {
+            NpcBrain.abandon(this);
+        }
+        super.remove(reason);
     }
 
     @Override

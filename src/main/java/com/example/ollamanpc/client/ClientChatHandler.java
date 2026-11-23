@@ -4,7 +4,6 @@ import com.example.ollamanpc.OllamaNpcMod;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.network.ChatToNpcPayload;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.api.distmarker.Dist;
@@ -37,9 +36,6 @@ public final class ClientChatHandler {
         }
         event.setCanceled(true);
         PacketDistributor.sendToServer(new ChatToNpcPayload(npc.getId(), event.getMessage()));
-        minecraft.player.displayClientMessage(
-                Component.literal("§7[You -> " + npc.getName().getString() + "] §f" + event.getMessage()),
-                false);
     }
 
     /**

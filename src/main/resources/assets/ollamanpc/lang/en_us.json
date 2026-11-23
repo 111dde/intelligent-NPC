@@ -1,4 +1,25 @@
 {
   "entity.ollamanpc.ai_npc": "AI Villager",
-  "item.ollamanpc.ai_npc_spawn_egg": "AI Villager Spawn Egg"
+  "item.ollamanpc.ai_npc_spawn_egg": "AI Villager Spawn Egg",
+  "message.ollamanpc.already_here": "She's already here.",
+  "message.ollamanpc.not_your_companion": "She only answers to that one person.",
+  "command.ollamanpc.where": "Companion locator: %s",
+  "command.ollamanpc.recall.empty": "She hasn't kept any long-term facts yet.",
+  "command.ollamanpc.recall.header": "She remembers %s thing(s):",
+  "command.ollamanpc.memory.cleared": "Long-term memory cleared.",
+  "command.ollamanpc.persona.unknown": "No persona named %s.",
+  "command.ollamanpc.persona.set": "Persona is now %s.",
+  "command.ollamanpc.affinity.set": "Affinity set to %s.",
+  "command.ollamanpc.mood.set": "Mood set to %s.",
+  "command.ollamanpc.not_loaded": "Her chunk is not loaded. Walk closer, or check /ollamanpc where.",
+  "message.ollamanpc.model.unreachable_local": "Can't reach the local Ollama server.",
+  "message.ollamanpc.model.unreachable_cloud": "Can't reach the cloud model.",
+  "message.ollamanpc.model.auth": "Cloud authentication failed. Check the key in the environment variable. The key is not written to the log.",
+  "message.ollamanpc.model.missing_key": "No cloud API key. Set the OLLAMA_NPC_API_KEY environment variable.",
+  "message.ollamanpc.model.cloud_disabled": "The cloud model is turned off.",
+  "message.ollamanpc.model.http": "The model service returned an error.",
+  "message.ollamanpc.model.bad_response": "The model service reply could not be read.",
+  "message.ollamanpc.model.unknown": "The model request failed.",
+  "message.ollamanpc.model.queued": "I'll keep that. She's still on the last line.",
+  "message.ollamanpc.model.budget": "She can't take another line right now."
 }

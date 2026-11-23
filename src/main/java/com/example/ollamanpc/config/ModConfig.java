@@ -31,10 +31,20 @@ public final class ModConfig {
     private static final ModConfigSpec.BooleanValue SPAWN_ON_WORLD_START;
     private static final ModConfigSpec.IntValue SPAWN_OFFSET;
 
+    private static final ModConfigSpec.IntValue PROMPT_MAX_CHARS;
+    private static final ModConfigSpec.IntValue MEMORY_MAX_EPISODES;
+    private static final ModConfigSpec.IntValue MEMORY_RECALL_K;
+    private static final ModConfigSpec.IntValue UNEASY_AFTER_SECONDS;
+    private static final ModConfigSpec.IntValue SESSION_IDLE_SECONDS;
+    private static final ModConfigSpec.IntValue SESSION_END_DISTANCE;
+    private static final ModConfigSpec.BooleanValue RESET_AFFINITY_ON_PERSONA_SWITCH;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
-        builder.comment("Ollama connection settings").push("ollama");
+        builder.comment("Legacy Ollama settings. Still read when config/ollamanpc-common.toml",
+                        "has not been edited. New installs should use the common [model] block.")
+                .push("ollama");
         BASE_URL = builder.comment("Ollama base URL, no trailing slash")
                 .define("baseUrl", "http://127.0.0.1:11434");
         MODEL = builder.comment("Model name exactly as shown by 'ollama list'")
@@ -105,6 +115,35 @@ public final class ModConfig {
                 .defineInRange("spawnOffset", 4, 0, 64);
         builder.pop();
 
+        builder.comment("How much text is sent to the model. Counted in characters, not tokens.")
+                .push("prompt");
+        PROMPT_MAX_CHARS = builder
+                .comment("Hard cap for system + history. Oldest chat is dropped first.")
+                .defineInRange("maxChars", 4000, 500, 20000);
+        builder.pop();
+
+        builder.comment("Long-term memory and short-lived mood.")
+                .push("memory");
+        MEMORY_MAX_EPISODES = builder
+                .comment("Hard cap on stored episodes. Unused until recall writers land.")
+                .defineInRange("maxEpisodes", 64, 1, 256);
+        MEMORY_RECALL_K = builder
+                .comment("How many episodes to put in the prompt")
+                .defineInRange("recallK", 5, 0, 16);
+        UNEASY_AFTER_SECONDS = builder
+                .comment("Seconds away from the bound player before mood becomes uneasy")
+                .defineInRange("uneasyAfterSeconds", 120, 10, 3600);
+        SESSION_IDLE_SECONDS = builder
+                .comment("Close the session after this many seconds with no input")
+                .defineInRange("sessionIdleSeconds", 45, 5, 600);
+        SESSION_END_DISTANCE = builder
+                .comment("Close the session when the bound player is farther than this")
+                .defineInRange("sessionEndDistance", 16, 4, 64);
+        RESET_AFFINITY_ON_PERSONA_SWITCH = builder
+                .comment("Reset affinity when /ollamanpc persona changes the companion")
+                .define("resetAffinityOnPersonaSwitch", false);
+        builder.pop();
+
         SPEC = builder.build();
     }
 
@@ -120,14 +159,18 @@ public final class ModConfig {
                 AFFINITY_TOUCH_VILLAGE.get(), AFFINITY_TOUCH_COMBAT.get(),
                 AFFINITY_COMPANION_PER_MINUTE.get(),
                 MOB_DAMAGE_MULTIPLIER.get(), ENVIRONMENT_DAMAGE_MULTIPLIER.get(), MIN_HEALTH.get(),
-                SPAWN_ON_WORLD_START.get(), SPAWN_OFFSET.get());
+                SPAWN_ON_WORLD_START.get(), SPAWN_OFFSET.get(),
+                PROMPT_MAX_CHARS.get(), MEMORY_MAX_EPISODES.get(), MEMORY_RECALL_K.get(),
+                UNEASY_AFTER_SECONDS.get(), SESSION_IDLE_SECONDS.get(), SESSION_END_DISTANCE.get(),
+                RESET_AFFINITY_ON_PERSONA_SWITCH.get());
     }
 
     private static Snapshot fallback() {
         return new Snapshot("http://127.0.0.1:11434", "qwen2.5_7B:latest", 120, 6, 200,
                 "你是一个 Minecraft 世界里的村民 NPC。用中文回答，不超过 40 字。",
                 10.0D, 0.2D, 1.0D, 0.5D, -2.0D, 0.5D, 1.5D, 1.5D, 2.0D, 0.4D,
-                0.4D, 0.15D, 1.0D, true, 4);
+                0.4D, 0.15D, 1.0D, true, 4,
+                4000, 64, 5, 120, 45, 16, false);
     }
 
     public record Snapshot(String baseUrl, String model, int timeoutSeconds,
@@ -140,7 +183,10 @@ public final class ModConfig {
                            double affinityCompanionPerMinute,
                            double mobDamageMultiplier, double environmentDamageMultiplier,
                            double minHealth,
-                           boolean spawnOnWorldStart, int spawnOffset) {
+                           boolean spawnOnWorldStart, int spawnOffset,
+                           int promptMaxChars, int memoryMaxEpisodes, int memoryRecallK,
+                           int uneasyAfterSeconds, int sessionIdleSeconds, int sessionEndDistance,
+                           boolean resetAffinityOnPersonaSwitch) {
     }
 
     private ModConfig() {

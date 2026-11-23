@@ -1,20 +1,30 @@
 package com.example.ollamanpc.persona;
 
+import com.example.ollamanpc.OllamaNpcMod;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Persona lookup. Deliberately hard-coded for now: the goal of this step is to
- * get one persona right before adding a config file and a random pool.
+ * Built-in personas plus optional JSON overlays in config/ollamanpc/personas.
+ * A file with the same id replaces the built-in; a new id is added.
  */
 public final class PersonaRegistry {
 
     public static final String DEFAULT_ID = "frasnow";
 
+    private static final Map<String, Persona> BUILTIN = new LinkedHashMap<>();
     private static final Map<String, Persona> PERSONAS = new LinkedHashMap<>();
 
     static {
-        register(new Persona(
+        BUILTIN.put("frasnow", new Persona(
                 "frasnow",
                 "弗拉斯诺",
                 """
@@ -46,9 +56,13 @@ public final class PersonaRegistry {
 
                 注意：这是游戏里的角色扮演。威胁感停留在台词层面，用词含蓄、有文学性，
                 不要出现血腥、自残、或针对现实人物的伤害描写。
-                """));
-
-        register(new Persona(
+                """,
+                25,
+                "",
+                List.of(),
+                List.of(),
+                List.of()));
+        BUILTIN.put("yukino", new Persona(
                 "yukino",
                 "雪乃",
                 """
@@ -80,11 +94,36 @@ public final class PersonaRegistry {
 
                 注意：这是游戏里的角色扮演。威胁感停留在台词层面，用词含蓄、有文学性，
                 不要出现血腥、自残、或针对现实人物的伤害描写。
-                """));
+                """,
+                40,
+                "",
+                List.of(),
+                List.of(),
+                List.of()));
+        PERSONAS.putAll(BUILTIN);
     }
 
-    private static void register(Persona persona) {
-        PERSONAS.put(persona.id(), persona);
+    public static void reload(Path directory) {
+        PERSONAS.clear();
+        PERSONAS.putAll(BUILTIN);
+        if (directory == null || !Files.isDirectory(directory)) {
+            return;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*.json")) {
+            for (Path file : stream) {
+                try {
+                    String json = Files.readString(file, StandardCharsets.UTF_8);
+                    Persona persona = PersonaParser.parse(json);
+                    PERSONAS.put(persona.id(), persona);
+                    OllamaNpcMod.LOGGER.info("[OllamaNPC] loaded persona {} from {}",
+                            persona.id(), file.getFileName());
+                } catch (Exception e) {
+                    OllamaNpcMod.LOGGER.warn("[OllamaNPC] skipped persona file {}", file.getFileName(), e);
+                }
+            }
+        } catch (IOException e) {
+            OllamaNpcMod.LOGGER.warn("[OllamaNPC] could not read persona directory {}", directory, e);
+        }
     }
 
     /** Falls back to the default persona so an unknown id can never crash a save. */
@@ -98,7 +137,7 @@ public final class PersonaRegistry {
     }
 
     public static Map<String, Persona> all() {
-        return PERSONAS;
+        return Collections.unmodifiableMap(PERSONAS);
     }
 
     private PersonaRegistry() {

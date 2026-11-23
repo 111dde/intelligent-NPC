@@ -1,9 +1,11 @@
 package com.example.ollamanpc.ai;
 
+import com.example.ollamanpc.ai.memory.Episode;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.network.NpcReactionPayload;
-import net.minecraft.core.component.DataComponents;
+import com.example.ollamanpc.persona.Persona;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -14,6 +16,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.UUID;
 
 /**
  * Physical interactions the player can trigger from the dialogue panel.
@@ -50,7 +54,7 @@ public final class NpcInteractions {
 
         ModConfig.Snapshot config = ModConfig.snapshot();
         String itemName = held.getHoverName().getString();
-        double delta = affinityForGift(held, config);
+        double delta = affinityForGift(held, npc.persona(), config);
         boolean disliked = delta < 0;
 
         ItemStack gift = held.copyWithCount(1);
@@ -64,6 +68,10 @@ public final class NpcInteractions {
         }
         npc.setItemInHand(InteractionHand.MAIN_HAND, gift);
         npc.addAffinity(delta);
+        if (disliked) {
+            npc.roleState().setColdUntil(npc.level().getGameTime() + 20L * 60 * 3);
+        }
+        rememberGift(npc, player, itemName, disliked);
         player.swing(InteractionHand.MAIN_HAND);
 
         player.level().playSound(null, npc.blockPosition(), SoundEvents.ITEM_PICKUP,
@@ -86,6 +94,7 @@ public final class NpcInteractions {
         double delta = SceneContext.affinityFor(scene, ModConfig.snapshot());
 
         npc.addAffinity(delta);
+        rememberTouch(npc, player, scene, reactionAnim);
         player.swing(InteractionHand.MAIN_HAND);
         player.level().playSound(null, npc.blockPosition(), SoundEvents.PLAYER_ATTACK_NODAMAGE,
                 SoundSource.NEUTRAL, 0.4F, 1.8F);
@@ -104,17 +113,45 @@ public final class NpcInteractions {
      * Flowers and food are welcome; things that read as decay or death are not.
      * Anything else counts as a small, neutral gesture.
      */
-    private static double affinityForGift(ItemStack stack, ModConfig.Snapshot config) {
-        if (stack.is(Items.WITHER_ROSE) || stack.is(Items.ROTTEN_FLESH)) {
+    private static double affinityForGift(ItemStack stack, Persona persona, ModConfig.Snapshot config) {
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        if (persona.dislikedItems().contains(itemId)
+                || stack.is(Items.WITHER_ROSE) || stack.is(Items.ROTTEN_FLESH)) {
             return config.affinityGiftDisliked();
         }
-        if (stack.is(ItemTags.FLOWERS)) {
+        if (persona.likedItems().contains(itemId) || stack.is(ItemTags.FLOWERS)) {
             return config.affinityGiftLiked();
         }
-        if (stack.get(DataComponents.FOOD) != null) {
-            return config.affinityGiftNeutral();
-        }
         return config.affinityGiftNeutral();
+    }
+
+    private static void rememberGift(AiNpcEntity npc, ServerPlayer player, String itemName, boolean disliked) {
+        String text = disliked ? "给过" + itemName + "，反感" : "给过" + itemName;
+        npc.roleState().addEpisode(new Episode(
+                UUID.randomUUID().toString(),
+                npc.level().getGameTime(),
+                "gift",
+                disliked ? 0.9F : 0.7F,
+                text,
+                player.getUUID().toString()), ModConfig.snapshot().memoryMaxEpisodes());
+    }
+
+    private static void rememberTouch(AiNpcEntity npc, ServerPlayer player,
+                                      SceneContext.Scene scene, String action) {
+        String verb = switch (action) {
+            case PAT_HEAD -> "摸头";
+            case HOLD_HAND -> "拉手";
+            case TOUCH_FACE -> "摸脸";
+            default -> "互动";
+        };
+        String prefix = scene == SceneContext.Scene.COMBAT ? "战斗中" : SceneContext.describe(scene);
+        npc.roleState().addEpisode(new Episode(
+                UUID.randomUUID().toString(),
+                npc.level().getGameTime(),
+                "touch",
+                scene == SceneContext.Scene.COMBAT ? 0.6F : 0.35F,
+                prefix + verb,
+                player.getUUID().toString()), ModConfig.snapshot().memoryMaxEpisodes());
     }
 
     private NpcInteractions() {
