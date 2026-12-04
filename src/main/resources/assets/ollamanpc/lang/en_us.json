@@ -12,6 +12,8 @@
   "command.ollamanpc.affinity.set": "Affinity set to %s.",
   "command.ollamanpc.mood.set": "Mood set to %s.",
   "command.ollamanpc.not_loaded": "Her chunk is not loaded. Walk closer, or check /ollamanpc where.",
+  "command.ollamanpc.wait": "She will stay put.",
+  "command.ollamanpc.follow": "She will follow you.",
   "message.ollamanpc.model.unreachable_local": "Can't reach the local Ollama server.",
   "message.ollamanpc.model.unreachable_cloud": "Can't reach the cloud model.",
   "message.ollamanpc.model.auth": "Cloud authentication failed. Check the key in the environment variable. The key is not written to the log.",

@@ -18,6 +18,7 @@ public final class ServerCloseDialogueHandler {
             if (!(entity instanceof AiNpcEntity npc)) {
                 return;
             }
+            npc.setPanelOpen(false);
             if (!CompanionTracker.mayWrite(player, npc)) {
                 return;
             }

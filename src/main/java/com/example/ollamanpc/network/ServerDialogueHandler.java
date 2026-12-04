@@ -29,6 +29,7 @@ public final class ServerDialogueHandler {
                 CompanionTracker.tryAuthorize(player, npc);
                 Sessions.begin(npc);
             }
+            npc.setPanelOpen(true);
             PacketDistributor.sendToPlayer(player,
                     new NpcDialoguePayload(npc.getId(), npc.conversation().toJson(40)));
         });

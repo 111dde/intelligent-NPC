@@ -10,7 +10,10 @@ import com.example.ollamanpc.ai.memory.Sessions;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.persona.Persona;
 import com.example.ollamanpc.persona.PersonaRegistry;
+import com.example.ollamanpc.entity.ai.CompanionGoals;
+import com.example.ollamanpc.world.CompanionEvents;
 import com.example.ollamanpc.world.CompanionTracker;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -86,6 +89,12 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
      * socket, so this has to be that HTTP future. Not saved.
      */
     private volatile CompletableFuture<?> activeRequest;
+    private boolean eventRequest;
+    private boolean panelOpen;
+    private boolean orderedWait;
+    private boolean hasHome;
+    private BlockPos homePos = BlockPos.ZERO;
+    private long teleportNotBefore;
 
     public AiNpcEntity(EntityType<? extends AiNpcEntity> type, Level level) {
         super(type, level);
@@ -97,14 +106,20 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.30D)
-                .add(Attributes.FOLLOW_RANGE, 16.0D);
+                .add(Attributes.FOLLOW_RANGE, 32.0D);
     }
 
     @Override
     protected void registerGoals() {
+        // 0 float, 1 flee, 2 wait, 3 follow, 4 threat, 5 player, 6 glance, 7 home.
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(1, CompanionGoals.flee(this));
+        this.goalSelector.addGoal(2, CompanionGoals.wait(this));
+        this.goalSelector.addGoal(3, CompanionGoals.follow(this));
+        this.goalSelector.addGoal(4, CompanionGoals.lookAtThreat(this));
+        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(7, CompanionGoals.returnHome(this));
     }
 
     /**
@@ -137,7 +152,11 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
         // Stop exactly on the floor rather than blowing past it.
         float scaled = Math.min(amount * multiplier, health - floor);
-        return super.hurt(source, scaled);
+        boolean hurt = super.hurt(source, scaled);
+        if (hurt) {
+            CompanionEvents.onNpcHurt(this);
+        }
+        return hurt;
     }
 
     private static boolean isMobAttack(DamageSource source) {
@@ -193,7 +212,11 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
     /** Server only. Accepts fractional points. */
     public void addAffinity(double points) {
+        float before = affinity();
         setAffinityUnits(affinityUnits() + (int) Math.round(points * AFFINITY_UNITS_PER_POINT));
+        if (!this.level().isClientSide && affinity() > before) {
+            CompanionEvents.onAffinity(this, affinity());
+        }
     }
 
     /** Passive gain for simply keeping the NPC around. */
@@ -232,6 +255,10 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     public void tick() {
         super.tick();
         if (!this.level().isClientSide) {
+            if (!this.hasHome) {
+                this.hasHome = true;
+                this.homePos = this.blockPosition();
+            }
             CompanionTracker.onNpcTick(this);
             Sessions.tick(this);
             if (this.requests.expired(this.level().getGameTime())) {
@@ -254,6 +281,11 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
         tag.putInt("AffinityUnits", affinityUnits());
         tag.put("Conversation", this.conversation.save());
         tag.put("RoleState", this.roleState.save());
+        tag.putBoolean("HasHome", this.hasHome);
+        tag.putInt("HomeX", this.homePos.getX());
+        tag.putInt("HomeY", this.homePos.getY());
+        tag.putInt("HomeZ", this.homePos.getZ());
+        tag.putBoolean("OrderedWait", this.orderedWait);
     }
 
     @Override
@@ -270,6 +302,11 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
         if (tag.contains("RoleState", Tag.TAG_COMPOUND)) {
             this.roleState.load(tag.getCompound("RoleState"));
         }
+        this.hasHome = tag.getBoolean("HasHome");
+        if (this.hasHome) {
+            this.homePos = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
+        }
+        this.orderedWait = tag.getBoolean("OrderedWait");
         applyPersonaName();
     }
 
@@ -283,6 +320,46 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
     public DialogueSession session() {
         return this.session;
+    }
+
+    public boolean isEventRequest() {
+        return this.eventRequest;
+    }
+
+    public void setEventRequest(boolean eventRequest) {
+        this.eventRequest = eventRequest;
+    }
+
+    public boolean isPanelOpen() {
+        return this.panelOpen;
+    }
+
+    public void setPanelOpen(boolean panelOpen) {
+        this.panelOpen = panelOpen;
+    }
+
+    public boolean isOrderedWait() {
+        return this.orderedWait;
+    }
+
+    public void setOrderedWait(boolean orderedWait) {
+        this.orderedWait = orderedWait;
+    }
+
+    public boolean hasHome() {
+        return this.hasHome;
+    }
+
+    public BlockPos homePos() {
+        return this.hasHome ? this.homePos : null;
+    }
+
+    public boolean canTeleport(long gameTime) {
+        return gameTime >= this.teleportNotBefore;
+    }
+
+    public void delayTeleport(long gameTime, int ticks) {
+        this.teleportNotBefore = gameTime + ticks;
     }
 
     /**

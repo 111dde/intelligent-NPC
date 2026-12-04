@@ -14,6 +14,11 @@ public final class RequestBudget {
     private static int inFlight;
     private static final ArrayDeque<Long> CALLS = new ArrayDeque<>();
 
+    public static synchronized boolean hasRoom(long nowMs) {
+        prune(nowMs);
+        return inFlight < maxInFlight && CALLS.size() < maxPerMinute;
+    }
+
     public static synchronized Hold tryAcquire(long nowMs) {
         prune(nowMs);
         if (inFlight >= maxInFlight || CALLS.size() >= maxPerMinute) {

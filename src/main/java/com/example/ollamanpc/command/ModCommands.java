@@ -56,7 +56,9 @@ public final class ModCommands {
                 .then(Commands.literal("mood")
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(MOOD_IDS)
-                                .executes(ModCommands::mood))));
+                                .executes(ModCommands::mood)))
+                .then(Commands.literal("wait").executes(ModCommands::wait))
+                .then(Commands.literal("follow").executes(ModCommands::follow)));
     }
 
     private static int where(CommandContext<CommandSourceStack> ctx) {
@@ -174,6 +176,27 @@ public final class ModCommands {
         }
         ctx.getSource().sendSuccess(() -> Component.translatable(
                 "command.ollamanpc.mood.set", mood.id()), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int wait(CommandContext<CommandSourceStack> ctx) {
+        AiNpcEntity npc = requireNpc(ctx);
+        if (npc == null) {
+            return 0;
+        }
+        npc.setOrderedWait(true);
+        npc.getNavigation().stop();
+        ctx.getSource().sendSuccess(() -> Component.translatable("command.ollamanpc.wait"), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int follow(CommandContext<CommandSourceStack> ctx) {
+        AiNpcEntity npc = requireNpc(ctx);
+        if (npc == null) {
+            return 0;
+        }
+        npc.setOrderedWait(false);
+        ctx.getSource().sendSuccess(() -> Component.translatable("command.ollamanpc.follow"), true);
         return Command.SINGLE_SUCCESS;
     }
 

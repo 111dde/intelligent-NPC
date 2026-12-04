@@ -56,8 +56,12 @@ public final class CompanionTracker {
             Player bound = level.getPlayerByUUID(boundId);
             boolean nearby = bound != null && bound.isAlive() && !bound.isSpectator()
                     && npc.distanceTo(bound) <= SEEN_RADIUS;
+            boolean pendingBefore = data.absence().pendingUneasy();
             data.onProximity(level.getGameTime(), nearby,
                     ModConfig.snapshot().uneasyAfterSeconds());
+            if (!pendingBefore && data.absence().pendingUneasy()) {
+                CompanionEvents.onReturn(npc);
+            }
         }
         npc.roleState().setLastSeenTick(data.lastSeenGameTime());
     }

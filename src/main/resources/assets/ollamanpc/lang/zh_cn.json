@@ -12,6 +12,8 @@
   "command.ollamanpc.affinity.set": "好感已设为 %s。",
   "command.ollamanpc.mood.set": "心情已设为 %s。",
   "command.ollamanpc.not_loaded": "她所在的区块还没加载。走近一点，或看 /ollamanpc where。",
+  "command.ollamanpc.wait": "她站住了。",
+  "command.ollamanpc.follow": "她会跟着你。",
   "message.ollamanpc.model.unreachable_local": "连不上本机 Ollama。",
   "message.ollamanpc.model.unreachable_cloud": "连不上云端模型。",
   "message.ollamanpc.model.auth": "云端鉴权失败。请检查环境变量里的密钥，密钥不会写进日志。",

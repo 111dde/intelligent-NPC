@@ -48,6 +48,9 @@ public final class NpcBrain {
         npc.addAffinity(ModConfig.snapshot().affinityPerMessage());
         player.sendSystemMessage(Component.literal(
                 GRAY + "[你 -> " + npc.getName().getString() + "] " + WHITE + message));
+        if (npc.isThinking() && npc.isEventRequest()) {
+            abandon(npc);
+        }
         respond(player, npc, message, false, "\"" + message + "\"");
     }
 
@@ -60,7 +63,30 @@ public final class NpcBrain {
         player.sendSystemMessage(Component.literal(
                 GRAY + "[" + label + "] " + PINK + "好感度 " + formatDelta(affinityDelta)
                         + "  (§7" + Math.round(npc.affinity()) + "/100§d)"));
+        if (npc.isThinking() && npc.isEventRequest()) {
+            abandon(npc);
+        }
         respond(player, npc, event, true, label + " " + formatDelta(affinityDelta));
+    }
+
+    /**
+     * A world event. Dropped when she is already answering the player, or when the
+     * request budget is full. The line is shorter than a normal reply.
+     */
+    public static void onWorldEvent(ServerPlayer player, AiNpcEntity npc, String eventText) {
+        MinecraftServer server = player.getServer();
+        if (server == null || npc.isRemoved()) {
+            return;
+        }
+        if (npc.isThinking()) {
+            OllamaNpcMod.LOGGER.info("[OllamaNPC] event dropped, dialogue busy | {}", eventText);
+            return;
+        }
+        if (!RequestBudget.hasRoom(System.currentTimeMillis())) {
+            OllamaNpcMod.LOGGER.info("[OllamaNPC] event dropped, budget | {}", eventText);
+            return;
+        }
+        dispatch(server, player, npc, eventText, true, eventText, false, 15, true);
     }
 
     private static void respond(ServerPlayer player, AiNpcEntity npc, String userTurn,
@@ -74,7 +100,7 @@ public final class NpcBrain {
             player.sendSystemMessage(Component.translatable("message.ollamanpc.model.queued"));
             return;
         }
-        dispatch(server, player, npc, userTurn, event, logText);
+        dispatch(server, player, npc, userTurn, event, logText, true, 0, false);
     }
 
     /** Drops an in-flight call and the unpaired user turn. Safe to call more than once. */
@@ -86,6 +112,7 @@ public final class NpcBrain {
         }
         npc.clearQueued();
         npc.releaseBudgets();
+        npc.setEventRequest(false);
         if (wasOpen) {
             npc.conversation().rollbackUnansweredUser();
         }
@@ -93,13 +120,19 @@ public final class NpcBrain {
     }
 
     private static void dispatch(MinecraftServer server, ServerPlayer player, AiNpcEntity npc,
-                                 String userTurn, boolean event, String logText) {
+                                 String userTurn, boolean event, String logText,
+                                 boolean openSession, int lineCap, boolean chatAnnounce) {
         String name = npc.getName().getString();
         ModConfig.Snapshot config = ModConfig.snapshot();
         ProviderSettings models = ModelSettings.current();
         npc.setThinking(true);
+        npc.setEventRequest(event && !openSession);
         int token = npc.requests().open(npc.level().getGameTime(), dialogueSeconds(models, models.dialogueProvider()));
-        Sessions.begin(npc);
+        if (openSession) {
+            Sessions.begin(npc);
+        } else if (npc.session().active()) {
+            npc.session().noteActivity(npc.conversation(), npc.level().getGameTime());
+        }
         if (event) {
             npc.conversation().addEvent(userTurn);
         } else {
@@ -127,13 +160,15 @@ public final class NpcBrain {
             if (!server.isRunning()) {
                 return;
             }
-            server.execute(() -> finish(server, player, npc, token, name, config, outcome, error));
+            server.execute(() -> finish(server, player, npc, token, name, config, outcome, error,
+                    lineCap, chatAnnounce));
         });
     }
 
     private static void finish(MinecraftServer server, ServerPlayer player, AiNpcEntity npc, int token,
                                String name, ModConfig.Snapshot config,
-                               DialogueChain.Outcome outcome, Throwable error) {
+                               DialogueChain.Outcome outcome, Throwable error,
+                               int lineCap, boolean chatAnnounce) {
         if (!npc.requests().isCurrent(token)) {
             npc.releaseBudgets();
             return;
@@ -146,7 +181,8 @@ public final class NpcBrain {
             return;
         }
 
-        int cap = npc.persona().maxChars() > 0 ? npc.persona().maxChars() : 80;
+        int personaCap = npc.persona().maxChars() > 0 ? npc.persona().maxChars() : 80;
+        int cap = lineCap > 0 ? lineCap : personaCap;
         String line = outcome.canned() ? outcome.text() : ReplySanitizer.sanitize(outcome.text(), cap);
         if (line.isBlank()) {
             line = CannedLines.PLACEHOLDER;
@@ -156,12 +192,17 @@ public final class NpcBrain {
         npc.conversation().addAssistant(line);
         npc.showSpeech(line, outcome.canned() ? 80 : config.speechTtlTicks());
         if (!player.hasDisconnected()) {
-            PacketDistributor.sendToPlayer(player, new NpcReplyPayload(npc.getId(), line));
+            if (chatAnnounce) {
+                player.sendSystemMessage(Component.literal(GRAY + "[" + name + "] " + WHITE + line));
+            } else {
+                PacketDistributor.sendToPlayer(player, new NpcReplyPayload(npc.getId(), line));
+            }
             if (outcome.canned()) {
                 player.sendSystemMessage(failureMessage(name, outcome.failure()));
             }
         }
         npc.requests().close();
+        npc.setEventRequest(false);
         npc.setThinking(false);
         npc.releaseBudgets();
         dispatchQueued(server, npc);
@@ -176,7 +217,7 @@ public final class NpcBrain {
         if (player == null || player.hasDisconnected()) {
             return;
         }
-        dispatch(server, player, npc, queued.text(), queued.event(), queued.label());
+        dispatch(server, player, npc, queued.text(), queued.event(), queued.label(), true, 0, false);
     }
 
     private static java.util.concurrent.CompletableFuture<ChatResponse> call(

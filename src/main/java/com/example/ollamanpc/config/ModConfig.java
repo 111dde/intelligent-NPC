@@ -39,6 +39,12 @@ public final class ModConfig {
     private static final ModConfigSpec.IntValue SESSION_END_DISTANCE;
     private static final ModConfigSpec.BooleanValue RESET_AFFINITY_ON_PERSONA_SWITCH;
 
+    private static final ModConfigSpec.BooleanValue FOLLOW_ENABLED;
+    private static final ModConfigSpec.DoubleValue FOLLOW_MIN_AFFINITY;
+    private static final ModConfigSpec.IntValue FOLLOW_TELEPORT_BLOCKS;
+    private static final ModConfigSpec.DoubleValue FLEE_BELOW_HEALTH;
+    private static final ModConfigSpec.BooleanValue EVENTS_ENABLED;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -144,6 +150,24 @@ public final class ModConfig {
                 .define("resetAffinityOnPersonaSwitch", false);
         builder.pop();
 
+        builder.comment("Near the player she pathfinds. Far away, unloaded, or in another dimension she teleports.")
+                .push("follow");
+        FOLLOW_ENABLED = builder.comment("Follow the bound player")
+                .define("enabled", true);
+        FOLLOW_MIN_AFFINITY = builder.comment("Follow only at or above this affinity")
+                .defineInRange("minAffinity", 0.0D, 0.0D, 100.0D);
+        FOLLOW_TELEPORT_BLOCKS = builder.comment("Teleport when farther than this, instead of pathing across unloaded chunks")
+                .defineInRange("teleportBlocks", 32, 8, 128);
+        builder.pop();
+
+        builder.comment("Deterministic reactions. They do not call the model.")
+                .push("behavior");
+        FLEE_BELOW_HEALTH = builder.comment("Step away from danger at or below this health")
+                .defineInRange("fleeBelowHealth", 8.0D, 0.0D, 20.0D);
+        EVENTS_ENABLED = builder.comment("Spontaneous lines for low health, night, rain, and similar world events")
+                .define("eventsEnabled", true);
+        builder.pop();
+
         SPEC = builder.build();
     }
 
@@ -162,7 +186,9 @@ public final class ModConfig {
                 SPAWN_ON_WORLD_START.get(), SPAWN_OFFSET.get(),
                 PROMPT_MAX_CHARS.get(), MEMORY_MAX_EPISODES.get(), MEMORY_RECALL_K.get(),
                 UNEASY_AFTER_SECONDS.get(), SESSION_IDLE_SECONDS.get(), SESSION_END_DISTANCE.get(),
-                RESET_AFFINITY_ON_PERSONA_SWITCH.get());
+                RESET_AFFINITY_ON_PERSONA_SWITCH.get(),
+                FOLLOW_ENABLED.get(), FOLLOW_MIN_AFFINITY.get(), FOLLOW_TELEPORT_BLOCKS.get(),
+                FLEE_BELOW_HEALTH.get(), EVENTS_ENABLED.get());
     }
 
     private static Snapshot fallback() {
@@ -170,7 +196,8 @@ public final class ModConfig {
                 "你是一个 Minecraft 世界里的村民 NPC。用中文回答，不超过 40 字。",
                 10.0D, 0.2D, 1.0D, 0.5D, -2.0D, 0.5D, 1.5D, 1.5D, 2.0D, 0.4D,
                 0.4D, 0.15D, 1.0D, true, 4,
-                4000, 64, 5, 120, 45, 16, false);
+                4000, 64, 5, 120, 45, 16, false,
+                true, 0.0D, 32, 8.0D, true);
     }
 
     public record Snapshot(String baseUrl, String model, int timeoutSeconds,
@@ -186,7 +213,9 @@ public final class ModConfig {
                            boolean spawnOnWorldStart, int spawnOffset,
                            int promptMaxChars, int memoryMaxEpisodes, int memoryRecallK,
                            int uneasyAfterSeconds, int sessionIdleSeconds, int sessionEndDistance,
-                           boolean resetAffinityOnPersonaSwitch) {
+                           boolean resetAffinityOnPersonaSwitch,
+                           boolean followEnabled, double followMinAffinity, int followTeleportBlocks,
+                           double fleeBelowHealth, boolean eventsEnabled) {
     }
 
     private ModConfig() {

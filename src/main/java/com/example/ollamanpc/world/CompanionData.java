@@ -1,6 +1,7 @@
 package com.example.ollamanpc.world;
 
 import com.example.ollamanpc.OllamaNpcMod;
+import com.example.ollamanpc.ai.behavior.AffinityTiers;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -31,6 +32,7 @@ public final class CompanionData extends SavedData {
     private static final String KEY_LAST_SEEN = "LastSeenGameTime";
     private static final String KEY_NEARBY = "BoundPlayerNearby";
     private static final String KEY_PENDING_UNEASY = "PendingUneasy";
+    private static final String KEY_AFFINITY_TOLD = "AffinityTold";
 
     public static final SavedData.Factory<CompanionData> FACTORY =
             new SavedData.Factory<>(CompanionData::new, CompanionData::load);
@@ -46,6 +48,7 @@ public final class CompanionData extends SavedData {
     private int lastY;
     private int lastZ;
     private final AbsenceClock absence = new AbsenceClock();
+    private int affinityTold;
 
     public static CompanionData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
@@ -69,6 +72,7 @@ public final class CompanionData extends SavedData {
                 tag.getLong(KEY_LAST_SEEN),
                 tag.getBoolean(KEY_NEARBY),
                 tag.getBoolean(KEY_PENDING_UNEASY));
+        data.affinityTold = tag.getInt(KEY_AFFINITY_TOLD);
         return data;
     }
 
@@ -89,6 +93,7 @@ public final class CompanionData extends SavedData {
         tag.putLong(KEY_LAST_SEEN, this.absence.lastSeenGameTime());
         tag.putBoolean(KEY_NEARBY, this.absence.nearby());
         tag.putBoolean(KEY_PENDING_UNEASY, this.absence.pendingUneasy());
+        tag.putInt(KEY_AFFINITY_TOLD, this.affinityTold);
         return tag;
     }
 
@@ -176,6 +181,21 @@ public final class CompanionData extends SavedData {
                 || lastSeen != this.absence.lastSeenGameTime()) {
             setDirty();
         }
+    }
+
+    public int affinityTold() {
+        return this.affinityTold;
+    }
+
+    /** @return the newly crossed tier, or 0 when nothing new was crossed */
+    public int claimAffinityTier(float affinity) {
+        AffinityTiers.Result result = AffinityTiers.claim(this.affinityTold, affinity);
+        if (result.tier() == 0) {
+            return 0;
+        }
+        this.affinityTold = result.told();
+        setDirty();
+        return result.tier();
     }
 
     public void consumeReturn(long gameTime) {
