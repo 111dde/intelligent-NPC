@@ -2,6 +2,7 @@ package com.example.ollamanpc.client;
 
 import com.example.ollamanpc.OllamaNpcMod;
 import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.network.MemoryViewPayload;
 import com.example.ollamanpc.network.ModNetwork;
 import com.example.ollamanpc.network.NpcDialoguePayload;
 import com.example.ollamanpc.network.NpcReactionPayload;
@@ -24,6 +25,7 @@ public final class ClientNetwork {
         registrar.playToClient(NpcDialoguePayload.TYPE, NpcDialoguePayload.CODEC, ClientNetwork::onDialogue);
         registrar.playToClient(NpcReplyPayload.TYPE, NpcReplyPayload.CODEC, ClientNetwork::onReply);
         registrar.playToClient(NpcReactionPayload.TYPE, NpcReactionPayload.CODEC, ClientNetwork::onReaction);
+        registrar.playToClient(MemoryViewPayload.TYPE, MemoryViewPayload.CODEC, ClientNetwork::onMemory);
     }
 
     private static void onDialogue(NpcDialoguePayload payload, IPayloadContext context) {
@@ -32,6 +34,10 @@ public final class ClientNetwork {
 
     private static void onReply(NpcReplyPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> DialogueClient.appendReply(payload));
+    }
+
+    private static void onMemory(MemoryViewPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> DialogueClient.showMemory(payload));
     }
 
     private static void onReaction(NpcReactionPayload payload, IPayloadContext context) {

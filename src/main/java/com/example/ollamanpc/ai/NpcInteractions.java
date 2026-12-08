@@ -1,10 +1,19 @@
 package com.example.ollamanpc.ai;
 
 import com.example.ollamanpc.ai.memory.Episode;
+import com.example.ollamanpc.ai.memory.ImportantMemory;
+import com.example.ollamanpc.ai.memory.RelationFact;
+import com.example.ollamanpc.world.CompanionData;
+import com.example.ollamanpc.world.CompanionMover;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.network.MemoryViewPayload;
 import com.example.ollamanpc.network.NpcReactionPayload;
 import com.example.ollamanpc.persona.Persona;
+import com.example.ollamanpc.persona.PersonaReactions;
+import com.example.ollamanpc.persona.PersonaSwitch;
+import com.example.ollamanpc.persona.PersonaTaste;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -32,17 +42,70 @@ public final class NpcInteractions {
     public static final String PAT_HEAD = "pat_head";
     public static final String HOLD_HAND = "hold_hand";
     public static final String TOUCH_FACE = "touch_face";
+    public static final String FOLLOW = "follow";
+    public static final String STAY = "stay";
+    public static final String RECALL = "recall";
+    public static final String MEMORY = "memory";
+    public static final String PERSONA = "persona";
 
     public static void perform(ServerPlayer player, AiNpcEntity npc, String action) {
         switch (action) {
             case GIFT -> gift(player, npc);
-            case PAT_HEAD -> react(player, npc, "（玩家伸手摸了摸你的头）", PAT_HEAD);
-            case HOLD_HAND -> react(player, npc, "（玩家主动牵起了你的手）", HOLD_HAND);
-            case TOUCH_FACE -> react(player, npc, "（玩家抬手碰了碰你的脸）", TOUCH_FACE);
+            case PAT_HEAD -> react(player, npc, PAT_HEAD);
+            case HOLD_HAND -> react(player, npc, HOLD_HAND);
+            case TOUCH_FACE -> react(player, npc, TOUCH_FACE);
+            case FOLLOW -> follow(player, npc);
+            case STAY -> stay(player, npc);
+            case RECALL -> recall(player, npc);
+            case MEMORY -> showMemory(player, npc);
+            case PERSONA -> switchPersona(player, npc);
             default -> {
                 // Unknown action: ignore rather than guess.
             }
         }
+    }
+
+    private static void switchPersona(ServerPlayer player, AiNpcEntity npc) {
+        if (!PersonaSwitch.cycle(npc)) {
+            player.sendSystemMessage(Component.translatable("message.ollamanpc.persona.unchanged"));
+            return;
+        }
+        player.sendSystemMessage(Component.translatable(
+                "command.ollamanpc.persona.set", npc.persona().displayName()));
+    }
+
+    private static void follow(ServerPlayer player, AiNpcEntity npc) {
+        npc.setOrderedWait(false);
+        player.sendSystemMessage(Component.translatable("command.ollamanpc.follow"));
+    }
+
+    private static void stay(ServerPlayer player, AiNpcEntity npc) {
+        npc.setOrderedWait(true);
+        npc.getNavigation().stop();
+        player.sendSystemMessage(Component.translatable("command.ollamanpc.wait"));
+    }
+
+    private static void recall(ServerPlayer player, AiNpcEntity npc) {
+        if (player.getServer() == null) {
+            return;
+        }
+        BlockPos before = npc.blockPosition();
+        var dimension = npc.level().dimension();
+        AiNpcEntity moved = CompanionMover.bring(player.getServer(), player);
+        boolean arrived = moved != null
+                && (!moved.blockPosition().equals(before) || !moved.level().dimension().equals(dimension));
+        player.sendSystemMessage(Component.translatable(arrived
+                ? "message.ollamanpc.recalled"
+                : "message.ollamanpc.recall_failed"));
+    }
+
+    private static void showMemory(ServerPlayer player, AiNpcEntity npc) {
+        List<String> places = player.getServer() == null
+                ? List.of()
+                : CompanionData.get(player.getServer()).placeLabels();
+        String text = ImportantMemory.join(ImportantMemory.lines(
+                places, npc.roleState().relationFacts(), npc.roleState().episodes()));
+        PacketDistributor.sendToPlayer(player, new MemoryViewPayload(npc.getId(), text));
     }
 
     private static void gift(ServerPlayer player, AiNpcEntity npc) {
@@ -54,8 +117,13 @@ public final class NpcInteractions {
 
         ModConfig.Snapshot config = ModConfig.snapshot();
         String itemName = held.getHoverName().getString();
-        double delta = affinityForGift(held, npc.persona(), config);
-        boolean disliked = delta < 0;
+        PersonaTaste.Kind taste = tasteOf(held, npc.persona());
+        double delta = switch (taste) {
+            case LIKED -> config.affinityGiftLiked();
+            case DISLIKED -> config.affinityGiftDisliked();
+            case NEUTRAL -> config.affinityGiftNeutral();
+        };
+        boolean disliked = taste == PersonaTaste.Kind.DISLIKED;
 
         ItemStack gift = held.copyWithCount(1);
         held.shrink(1);
@@ -72,26 +140,29 @@ public final class NpcInteractions {
             npc.roleState().setColdUntil(npc.level().getGameTime() + 20L * 60 * 3);
         }
         rememberGift(npc, player, itemName, disliked);
+        npc.roleState().addRelationFact(RelationFact.confirmed(
+                npc.level().getGameTime(),
+                RelationFact.SOURCE_GIFT,
+                disliked ? "给过" + itemName + "，反感" : "给过" + itemName,
+                player.getUUID().toString()));
         player.swing(InteractionHand.MAIN_HAND);
 
         player.level().playSound(null, npc.blockPosition(), SoundEvents.ITEM_PICKUP,
                 SoundSource.NEUTRAL, 0.6F, 1.4F);
         playReaction(npc, "gift_react");
 
-        String event = disliked
-                ? "（玩家把" + itemName + "塞给了你。你很反感这样东西）"
-                : "（玩家把" + itemName + "送给了你）";
+        String event = PersonaReactions.giftEvent(npc.personaId(), itemName, disliked);
         NpcBrain.onInteraction(player, npc, event, delta, "礼物 " + itemName);
     }
 
     /**
-     * Touching lands differently depending on where it happens: barely registers out
-     * in the open, means far more somewhere that reads as shelter, a village, or a
-     * fight. The scene decides the value, the config decides the size.
+     * Touching lands differently depending on where it happens, and each persona
+     * takes the same touch with a different scale and stage line.
      */
-    private static void react(ServerPlayer player, AiNpcEntity npc, String event, String reactionAnim) {
+    private static void react(ServerPlayer player, AiNpcEntity npc, String reactionAnim) {
         SceneContext.Scene scene = SceneContext.detect(npc, player);
-        double delta = SceneContext.affinityFor(scene, ModConfig.snapshot());
+        double delta = SceneContext.affinityFor(scene, ModConfig.snapshot())
+                * PersonaReactions.touchScale(npc.personaId(), reactionAnim);
 
         npc.addAffinity(delta);
         rememberTouch(npc, player, scene, reactionAnim);
@@ -100,7 +171,9 @@ public final class NpcInteractions {
                 SoundSource.NEUTRAL, 0.4F, 1.8F);
         playReaction(npc, reactionAnim);
 
-        NpcBrain.onInteraction(player, npc, event, delta,
+        NpcBrain.onInteraction(player, npc,
+                PersonaReactions.touchEvent(npc.personaId(), reactionAnim),
+                delta,
                 "互动·" + SceneContext.describe(scene));
     }
 
@@ -109,20 +182,11 @@ public final class NpcInteractions {
         PacketDistributor.sendToPlayersTrackingEntity(npc, new NpcReactionPayload(npc.getId(), reaction));
     }
 
-    /**
-     * Flowers and food are welcome; things that read as decay or death are not.
-     * Anything else counts as a small, neutral gesture.
-     */
-    private static double affinityForGift(ItemStack stack, Persona persona, ModConfig.Snapshot config) {
+    private static PersonaTaste.Kind tasteOf(ItemStack stack, Persona persona) {
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        if (persona.dislikedItems().contains(itemId)
-                || stack.is(Items.WITHER_ROSE) || stack.is(Items.ROTTEN_FLESH)) {
-            return config.affinityGiftDisliked();
-        }
-        if (persona.likedItems().contains(itemId) || stack.is(ItemTags.FLOWERS)) {
-            return config.affinityGiftLiked();
-        }
-        return config.affinityGiftNeutral();
+        boolean flower = stack.is(ItemTags.FLOWERS);
+        boolean decay = stack.is(Items.WITHER_ROSE) || stack.is(Items.ROTTEN_FLESH);
+        return PersonaTaste.of(persona, itemId, flower, decay);
     }
 
     private static void rememberGift(AiNpcEntity npc, ServerPlayer player, String itemName, boolean disliked) {

@@ -30,6 +30,8 @@ public final class Sessions {
         for (Episode episode : FactExtractor.fromSession(
                 npc.conversation().turns(), from, npc.level().getGameTime(), playerId)) {
             npc.roleState().addEpisode(episode, cap);
+            npc.roleState().addRelationFact(RelationFact.confirmed(
+                    episode.createdTick(), RelationFact.SOURCE_RULE, episode.text(), playerId));
         }
         OllamaNpcMod.LOGGER.info("[OllamaNPC] session closed, recalled {} episode(s)",
                 npc.roleState().episodes().size());

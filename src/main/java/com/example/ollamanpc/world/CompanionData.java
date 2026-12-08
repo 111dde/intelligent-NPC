@@ -2,14 +2,19 @@ package com.example.ollamanpc.world;
 
 import com.example.ollamanpc.OllamaNpcMod;
 import com.example.ollamanpc.ai.behavior.AffinityTiers;
+import com.example.ollamanpc.ai.memory.PlaceLog;
+import com.example.ollamanpc.ai.memory.WorldPlace;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -33,6 +38,7 @@ public final class CompanionData extends SavedData {
     private static final String KEY_NEARBY = "BoundPlayerNearby";
     private static final String KEY_PENDING_UNEASY = "PendingUneasy";
     private static final String KEY_AFFINITY_TOLD = "AffinityTold";
+    private static final String KEY_PLACES = "Places";
 
     public static final SavedData.Factory<CompanionData> FACTORY =
             new SavedData.Factory<>(CompanionData::new, CompanionData::load);
@@ -49,6 +55,7 @@ public final class CompanionData extends SavedData {
     private int lastZ;
     private final AbsenceClock absence = new AbsenceClock();
     private int affinityTold;
+    private final PlaceLog places = new PlaceLog();
 
     public static CompanionData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
@@ -73,6 +80,16 @@ public final class CompanionData extends SavedData {
                 tag.getBoolean(KEY_NEARBY),
                 tag.getBoolean(KEY_PENDING_UNEASY));
         data.affinityTold = tag.getInt(KEY_AFFINITY_TOLD);
+        ListTag places = tag.getList(KEY_PLACES, Tag.TAG_COMPOUND);
+        for (int i = 0; i < places.size(); i++) {
+            CompoundTag place = places.getCompound(i);
+            data.places.addLoaded(new WorldPlace(
+                    place.getString("Kind"),
+                    place.getString("Dimension"),
+                    place.getInt("X"),
+                    place.getInt("Y"),
+                    place.getInt("Z")));
+        }
         return data;
     }
 
@@ -94,6 +111,17 @@ public final class CompanionData extends SavedData {
         tag.putBoolean(KEY_NEARBY, this.absence.nearby());
         tag.putBoolean(KEY_PENDING_UNEASY, this.absence.pendingUneasy());
         tag.putInt(KEY_AFFINITY_TOLD, this.affinityTold);
+        ListTag places = new ListTag();
+        for (WorldPlace place : this.places.places()) {
+            CompoundTag saved = new CompoundTag();
+            saved.putString("Kind", place.kind());
+            saved.putString("Dimension", place.dimension());
+            saved.putInt("X", place.x());
+            saved.putInt("Y", place.y());
+            saved.putInt("Z", place.z());
+            places.add(saved);
+        }
+        tag.put(KEY_PLACES, places);
         return tag;
     }
 
@@ -196,6 +224,22 @@ public final class CompanionData extends SavedData {
         this.affinityTold = result.told();
         setDirty();
         return result.tier();
+    }
+
+    public void noteBirth(String dimension, int x, int y, int z) {
+        if (this.places.noteBirth(dimension, x, y, z)) {
+            setDirty();
+        }
+    }
+
+    public void noteVisit(String dimension, int x, int y, int z) {
+        if (this.places.noteVisit(dimension, x, y, z)) {
+            setDirty();
+        }
+    }
+
+    public List<String> placeLabels() {
+        return this.places.labels();
     }
 
     public void consumeReturn(long gameTime) {

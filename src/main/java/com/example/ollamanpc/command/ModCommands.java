@@ -2,11 +2,12 @@ package com.example.ollamanpc.command;
 
 import com.example.ollamanpc.OllamaNpcMod;
 import com.example.ollamanpc.ai.memory.Episode;
+import com.example.ollamanpc.ai.memory.RelationFact;
+import com.example.ollamanpc.world.CompanionData;
 import com.example.ollamanpc.ai.prompt.Mood;
-import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.persona.PersonaRegistry;
-import com.example.ollamanpc.world.CompanionData;
+import com.example.ollamanpc.persona.PersonaSwitch;
 import com.example.ollamanpc.world.CompanionTracker;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -25,7 +26,6 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.UUID;
 
 @EventBusSubscriber(modid = OllamaNpcMod.MODID)
 public final class ModCommands {
@@ -98,12 +98,20 @@ public final class ModCommands {
                 + " affinity=" + npc.affinity()
                 + " mood=" + npc.roleState().mood().id()
                 + " episodes=" + npc.roleState().episodes().size()
+                + " facts=" + npc.roleState().relationFacts().size()
                 + " turns=" + npc.conversation().size();
         ctx.getSource().sendSuccess(() -> Component.literal(dump), false);
         OllamaNpcMod.LOGGER.info("[OllamaNPC] memory dump {}", dump);
         for (Episode episode : npc.roleState().episodes()) {
             OllamaNpcMod.LOGGER.info("[OllamaNPC] episode {} salience={} {}",
                     episode.kind(), episode.salience(), episode.text());
+        }
+        for (RelationFact fact : npc.roleState().relationFacts()) {
+            OllamaNpcMod.LOGGER.info("[OllamaNPC] fact source={} confidence={} {}",
+                    fact.source(), fact.confidence(), fact.text());
+        }
+        for (String place : CompanionData.get(ctx.getSource().getServer()).placeLabels()) {
+            OllamaNpcMod.LOGGER.info("[OllamaNPC] place {}", place);
         }
         return Command.SINGLE_SUCCESS;
     }
@@ -128,22 +136,11 @@ public final class ModCommands {
         if (npc == null) {
             return 0;
         }
-        npc.setPersona(id);
-        npc.roleState().clearCold();
-        npc.roleState().setResolvedMood(Mood.CALM);
-        ModConfig.Snapshot config = ModConfig.snapshot();
-        if (config.resetAffinityOnPersonaSwitch()) {
-            npc.setAffinityUnits((int) Math.round(config.affinityInitial()
-                    * AiNpcEntity.AFFINITY_UNITS_PER_POINT));
+        if (!PersonaSwitch.apply(npc, id)) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "command.ollamanpc.persona.set", npc.persona().displayName()), false);
+            return Command.SINGLE_SUCCESS;
         }
-        UUID bound = npc.roleState().boundPlayerUuid();
-        npc.roleState().addEpisode(new Episode(
-                UUID.randomUUID().toString(),
-                npc.level().getGameTime(),
-                "persona",
-                0.5F,
-                "人设变更为" + npc.persona().displayName(),
-                bound == null ? "" : bound.toString()), config.memoryMaxEpisodes());
         ctx.getSource().sendSuccess(() -> Component.translatable(
                 "command.ollamanpc.persona.set", npc.persona().displayName()), true);
         return Command.SINGLE_SUCCESS;

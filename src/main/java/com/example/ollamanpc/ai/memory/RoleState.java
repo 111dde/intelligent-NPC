@@ -26,6 +26,7 @@ public final class RoleState {
     private static final String KEY_RELATION = "Relation";
     private static final String KEY_SNAPSHOT = "WorldSnapshot";
     private static final String KEY_EPISODES = "Episodes";
+    private static final String KEY_FACTS = "RelationFacts";
 
     private Mood mood = Mood.CALM;
     private long moodExpireTick;
@@ -35,6 +36,7 @@ public final class RoleState {
     private String relation = "";
     private WorldSnapshot worldSnapshot = WorldSnapshot.empty();
     private final List<Episode> episodes = new ArrayList<>();
+    private final List<RelationFact> relationFacts = new ArrayList<>();
 
     public Mood mood() {
         return this.mood;
@@ -117,8 +119,37 @@ public final class RoleState {
         }
     }
 
+    public List<RelationFact> relationFacts() {
+        return List.copyOf(this.relationFacts);
+    }
+
+    /** @return false when the fact is a model guess, too uncertain, or already stored */
+    public boolean addRelationFact(RelationFact fact) {
+        if (!RelationLedger.accept(fact)) {
+            return false;
+        }
+        String text = Episode.clip(fact.text());
+        for (RelationFact existing : this.relationFacts) {
+            if (text.equals(existing.text())) {
+                return false;
+            }
+        }
+        this.relationFacts.add(new RelationFact(
+                fact.id() == null || fact.id().isBlank() ? UUID.randomUUID().toString() : fact.id(),
+                fact.createdTick(),
+                fact.source(),
+                fact.confidence(),
+                text,
+                fact.playerUuid() == null ? "" : fact.playerUuid()));
+        while (this.relationFacts.size() > RelationLedger.MAX) {
+            this.relationFacts.remove(0);
+        }
+        return true;
+    }
+
     public void clearEpisodes() {
         this.episodes.clear();
+        this.relationFacts.clear();
         this.relation = "";
     }
 
@@ -158,6 +189,11 @@ public final class RoleState {
             list.add(saveEpisode(episode));
         }
         tag.put(KEY_EPISODES, list);
+        ListTag facts = new ListTag();
+        for (RelationFact fact : this.relationFacts) {
+            facts.add(saveFact(fact));
+        }
+        tag.put(KEY_FACTS, facts);
         return tag;
     }
 
@@ -174,6 +210,11 @@ public final class RoleState {
         ListTag list = tag.getList(KEY_EPISODES, Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             this.episodes.add(loadEpisode(list.getCompound(i)));
+        }
+        this.relationFacts.clear();
+        ListTag facts = tag.getList(KEY_FACTS, Tag.TAG_COMPOUND);
+        for (int i = 0; i < facts.size(); i++) {
+            this.relationFacts.add(loadFact(facts.getCompound(i)));
         }
     }
 
@@ -225,6 +266,29 @@ public final class RoleState {
             tag.putString("RelatedPlayerUuid", episode.relatedPlayerUuid());
         }
         return tag;
+    }
+
+    private static CompoundTag saveFact(RelationFact fact) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("Id", fact.id());
+        tag.putLong("CreatedTick", fact.createdTick());
+        tag.putString("Source", fact.source());
+        tag.putFloat("Confidence", fact.confidence());
+        tag.putString("Text", fact.text());
+        if (fact.playerUuid() != null && !fact.playerUuid().isBlank()) {
+            tag.putString("PlayerUuid", fact.playerUuid());
+        }
+        return tag;
+    }
+
+    private static RelationFact loadFact(CompoundTag tag) {
+        return new RelationFact(
+                tag.getString("Id"),
+                tag.getLong("CreatedTick"),
+                tag.getString("Source"),
+                tag.getFloat("Confidence"),
+                tag.getString("Text"),
+                tag.getString("PlayerUuid"));
     }
 
     private static Episode loadEpisode(CompoundTag tag) {

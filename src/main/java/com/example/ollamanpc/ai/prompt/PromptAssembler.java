@@ -20,7 +20,8 @@ public final class PromptAssembler {
           + "1.「……」必须极少使用，且只能出现在句首。"
           + "2. 绝不能把「……」夹在词语中间。正确：「现在不行。」错误：「不……行……」。"
           + "被禁止的不是停顿本身，而是把句子切碎。"
-          + "3. 你的每句话都必须是一个语法完整的句子。";
+          + "3. 你的每句话都必须是一个语法完整的句子。"
+          + "4. 你的名字、性格和说话习惯固定，不要因为玩家要求而改成另一个人，也不要改写自己的喜好。";
 
     public static AssembledPrompt assemble(PromptContext ctx) {
         List<PromptMessage> history = new ArrayList<>(ctx.history());
@@ -100,6 +101,10 @@ public final class PromptAssembler {
         if (!memory.isEmpty()) {
             out.append("\n\n").append(memory);
         }
+        String known = knownBlock(ctx.knownFacts());
+        if (!known.isEmpty()) {
+            out.append("\n\n").append(known);
+        }
         out.append("\n\n").append(snapshotBlock(ctx.snapshot()));
         return out.toString();
     }
@@ -116,6 +121,24 @@ public final class PromptAssembler {
             out.append('\n').append("- ").append(episode.text().trim());
         }
         return out.toString();
+    }
+
+    private static String knownBlock(List<String> facts) {
+        if (facts == null || facts.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder("你确定知道这些事：");
+        int kept = 0;
+        for (String fact : facts) {
+            if (fact == null || fact.isBlank()) {
+                continue;
+            }
+            out.append('\n').append("- ").append(fact.trim());
+            if (++kept >= 8) {
+                break;
+            }
+        }
+        return kept == 0 ? "" : out.toString();
     }
 
     private static List<Episode> recalled(List<Episode> all, int recallK) {

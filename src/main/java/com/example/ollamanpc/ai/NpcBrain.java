@@ -1,6 +1,8 @@
 package com.example.ollamanpc.ai;
 
 import com.example.ollamanpc.OllamaNpcMod;
+import com.example.ollamanpc.ai.memory.RelationFact;
+import com.example.ollamanpc.ai.memory.RelationLedger;
 import com.example.ollamanpc.ai.memory.Sessions;
 import com.example.ollamanpc.ai.memory.WorldSnapshot;
 import com.example.ollamanpc.ai.memory.WorldSnapshots;
@@ -26,10 +28,12 @@ import com.example.ollamanpc.ai.prompt.ReplyCheck;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.network.NpcReplyPayload;
+import com.example.ollamanpc.world.CompanionData;
 import com.example.ollamanpc.world.CompanionTracker;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -297,6 +301,15 @@ public final class NpcBrain {
             history.add(new PromptMessage(turn.role(), turn.content()));
         }
 
+        List<String> known = new ArrayList<>();
+        for (RelationFact fact : npc.roleState().relationFacts()) {
+            if (RelationLedger.accept(fact)) {
+                known.add(fact.text());
+            }
+        }
+        if (npc.level() instanceof ServerLevel level) {
+            known.addAll(CompanionData.get(level.getServer()).placeLabels());
+        }
         return PromptAssembler.assemble(new PromptContext(
                 personaPrompt,
                 npc.affinity(),
@@ -306,7 +319,8 @@ public final class NpcBrain {
                 config.memoryRecallK(),
                 snapshot,
                 history,
-                config.promptMaxChars()));
+                config.promptMaxChars(),
+                known));
     }
 
     private static List<ChatTurn> toTurns(AssembledPrompt assembled) {

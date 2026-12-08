@@ -5,6 +5,7 @@ import com.example.ollamanpc.ai.ChatTurn;
 import com.example.ollamanpc.ai.Conversation;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.network.CloseDialoguePayload;
+import com.example.ollamanpc.network.MemoryViewPayload;
 import com.example.ollamanpc.network.NpcDialoguePayload;
 import com.example.ollamanpc.network.NpcReplyPayload;
 import com.example.ollamanpc.network.OpenDialoguePayload;
@@ -50,6 +51,12 @@ public final class DialogueClient {
         List<ChatTurn> history = Conversation.fromJson(payload.historyJson());
         activeScreen = new NpcDialogueScreen(npc, history);
         minecraft.setScreen(activeScreen);
+    }
+
+    static void showMemory(MemoryViewPayload payload) {
+        if (activeScreen != null && activeScreen.npcId() == payload.entityId()) {
+            activeScreen.showMemory(payload.text());
+        }
     }
 
     static void appendReply(NpcReplyPayload payload) {

@@ -141,7 +141,8 @@ class PromptAssemblerTest {
                 5,
                 shelteredSnapshot(),
                 List.of(new PromptMessage("user", "玩家原话不要进系统段")),
-                4000));
+                4000,
+                List.of("给过花")));
         String system = prompt.system();
         int persona = system.indexOf("弗拉斯诺");
         int rules = system.indexOf("对话规则");
@@ -149,13 +150,16 @@ class PromptAssemblerTest {
         int mood = system.indexOf("当前心情：依恋");
         int relation = system.indexOf("你们的关系：");
         int memory = system.indexOf("你记得这些事");
+        int known = system.indexOf("你确定知道这些事");
         int snapshot = system.indexOf("当前场景：");
         assertTrue(persona >= 0 && persona < rules);
+        assertTrue(system.contains("你的名字、性格和说话习惯固定"));
         assertTrue(rules < affinity);
         assertTrue(affinity < mood);
         assertTrue(mood < relation);
         assertTrue(relation < memory);
-        assertTrue(memory < snapshot);
+        assertTrue(memory < known && known < snapshot);
+        assertTrue(system.contains("给过花"));
         assertTrue(system.contains("场所：室内"));
         assertTrue(system.contains("她把他当成只属于自己的人"));
         assertFalse(system.contains("玩家原话不要进系统段"));
@@ -180,7 +184,8 @@ class PromptAssemblerTest {
                 recallK,
                 snapshot,
                 history,
-                maxChars);
+                maxChars,
+                List.of());
     }
 
     private static WorldSnapshot combatSnapshot() {

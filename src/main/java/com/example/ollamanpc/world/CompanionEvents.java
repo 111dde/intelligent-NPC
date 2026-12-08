@@ -78,6 +78,13 @@ public final class CompanionEvents {
         if (server != null && ModConfig.snapshot().followEnabled()) {
             CompanionMover.bring(server, player);
         }
+        if (server != null) {
+            CompanionData.get(server).noteVisit(
+                    player.level().dimension().location().toString(),
+                    player.blockPosition().getX(),
+                    player.blockPosition().getY(),
+                    player.blockPosition().getZ());
+        }
         speak(player, "dimension", BehaviorSignals.DIMENSION_TICKS,
                 "玩家换了维度，你跟了过来。一句，不超过15字。");
     }

@@ -17,6 +17,7 @@ import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -42,14 +43,16 @@ public class NpcDialogueScreen extends Screen {
     private static final int BUTTON_HEIGHT = 20;
     private static final int INPUT_AREA_HEIGHT = 56;
 
-    /** Where the button column starts, after the name and the two bars. */
-    private static final int BUTTON_TOP_OFFSET = 74;
+    /** Where the button column starts, after the name, persona line and the two bars. */
+    private static final int BUTTON_TOP_OFFSET = 90;
 
     private final AiNpcEntity npc;
     private final List<ChatTurn> history;
 
     private EditBox input;
     private int scroll;
+    private boolean showingMemory;
+    private List<String> memoryLines = List.of();
     private float savedYaw;
     private float savedPitch;
 
@@ -96,6 +99,12 @@ public class NpcDialogueScreen extends Screen {
                 .build());
         y += BUTTON_HEIGHT + 4;
 
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.persona"), b -> sendAction(NpcInteractions.PERSONA))
+                .bounds(left, y, innerWidth, BUTTON_HEIGHT)
+                .build());
+        y += BUTTON_HEIGHT + 4;
+
         int gap = 4;
         int small = (innerWidth - gap * 2) / 3;
         this.addRenderableWidget(Button
@@ -112,10 +121,48 @@ public class NpcDialogueScreen extends Screen {
                 .build());
         y += BUTTON_HEIGHT + 8;
 
+        int control = (innerWidth - gap * 3) / 4;
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.follow"), b -> sendAction(NpcInteractions.FOLLOW))
+                .bounds(left, y, control, BUTTON_HEIGHT)
+                .build());
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.stay"), b -> sendAction(NpcInteractions.STAY))
+                .bounds(left + (control + gap), y, control, BUTTON_HEIGHT)
+                .build());
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.recall"), b -> sendAction(NpcInteractions.RECALL))
+                .bounds(left + (control + gap) * 2, y, control, BUTTON_HEIGHT)
+                .build());
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.memory"), b -> toggleMemory())
+                .bounds(left + (control + gap) * 3, y, control, BUTTON_HEIGHT)
+                .build());
+        y += BUTTON_HEIGHT + 8;
+
         this.addRenderableWidget(Button
                 .builder(Component.literal("退出对话"), b -> this.onClose())
                 .bounds(left, y, innerWidth, BUTTON_HEIGHT)
                 .build());
+    }
+
+    private void toggleMemory() {
+        if (this.showingMemory) {
+            this.showingMemory = false;
+            this.scroll = 0;
+            return;
+        }
+        sendAction(NpcInteractions.MEMORY);
+    }
+
+    void showMemory(String text) {
+        this.showingMemory = true;
+        this.scroll = 0;
+        if (text == null || text.isBlank()) {
+            this.memoryLines = List.of();
+            return;
+        }
+        this.memoryLines = new ArrayList<>(List.of(text.split("\n", -1)));
     }
 
     private void sendAction(String action) {
@@ -171,7 +218,14 @@ public class NpcDialogueScreen extends Screen {
         int right = (int) (this.width * 0.42F);
         int bottom = panelBottom();
         graphics.fill(MARGIN, MARGIN, right, bottom, PANEL_BG);
-        graphics.drawString(this.font, "对话", MARGIN + 6, MARGIN + 6, ACCENT, false);
+        graphics.drawString(this.font, this.showingMemory
+                        ? Component.translatable("screen.ollamanpc.memory_title")
+                        : Component.literal("对话"),
+                MARGIN + 6, MARGIN + 6, ACCENT, false);
+        if (this.showingMemory) {
+            renderMemoryLines(graphics, right, bottom);
+            return;
+        }
 
         int contentWidth = right - MARGIN - 12;
         int top = MARGIN + 16;
@@ -200,6 +254,25 @@ public class NpcDialogueScreen extends Screen {
         }
     }
 
+    private void renderMemoryLines(GuiGraphics graphics, int right, int bottom) {
+        int x = MARGIN + 6;
+        int y = MARGIN + 22;
+        int width = right - MARGIN - 12;
+        List<String> lines = this.memoryLines.isEmpty()
+                ? List.of(Component.translatable("message.ollamanpc.memory.empty").getString())
+                : this.memoryLines;
+        for (String line : lines) {
+            for (FormattedCharSequence wrapped : this.font.split(Component.literal(line), width)) {
+                int lineY = y + this.scroll;
+                if (lineY >= MARGIN + 18 && lineY <= bottom - LINE_HEIGHT) {
+                    graphics.drawString(this.font, wrapped, x, lineY, TEXT_COLOR, false);
+                }
+                y += LINE_HEIGHT;
+            }
+            y += 4;
+        }
+    }
+
     private void renderInfoPanel(GuiGraphics graphics) {
         int left = infoPanelLeft();
         int right = this.width - MARGIN;
@@ -211,7 +284,11 @@ public class NpcDialogueScreen extends Screen {
         int innerWidth = right - left - 16;
 
         graphics.drawString(this.font, this.npc.getName().getString(), x, y, NPC_COLOR, false);
-        y += 18;
+        y += 12;
+        graphics.drawString(this.font,
+                Component.translatable("screen.ollamanpc.persona_label", this.npc.persona().displayName()),
+                x, y, LABEL_COLOR, false);
+        y += 16;
 
         y = bar(graphics, x, y, innerWidth, "生命",
                 this.npc.getHealth(), this.npc.getMaxHealth(), 0xFFE04040);

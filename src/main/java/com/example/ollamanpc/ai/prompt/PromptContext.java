@@ -15,13 +15,15 @@ public record PromptContext(
         int recallK,
         WorldSnapshot snapshot,
         List<PromptMessage> history,
-        int maxChars
+        int maxChars,
+        List<String> knownFacts
 ) {
     public PromptContext {
         personaPrompt = personaPrompt == null ? "" : personaPrompt;
         relation = relation == null ? "" : relation;
         episodic = List.copyOf(episodic == null ? List.of() : episodic);
         history = List.copyOf(history == null ? List.of() : history);
+        knownFacts = List.copyOf(knownFacts == null ? List.of() : knownFacts);
         snapshot = snapshot == null ? WorldSnapshot.empty() : snapshot;
         mood = mood == null ? Mood.CALM : mood;
         recallK = Math.max(0, recallK);

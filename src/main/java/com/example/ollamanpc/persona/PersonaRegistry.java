@@ -59,9 +59,25 @@ public final class PersonaRegistry {
                 """,
                 25,
                 "",
-                List.of(),
-                List.of(),
-                List.of()));
+                List.of(
+                        new Persona.CannedLine("calm", "嗯。"),
+                        new Persona.CannedLine("cold", "……别凑过来。"),
+                        new Persona.CannedLine("attached", "在的。别走远。"),
+                        new Persona.CannedLine("uneasy", "你去哪了。"),
+                        new Persona.CannedLine("combat-alert", "先别说话。")),
+                List.of(
+                        "minecraft:poppy",
+                        "minecraft:dandelion",
+                        "minecraft:oxeye_daisy",
+                        "minecraft:lily_of_the_valley",
+                        "minecraft:book",
+                        "minecraft:writable_book"),
+                List.of(
+                        "minecraft:wither_rose",
+                        "minecraft:rotten_flesh",
+                        "minecraft:cake",
+                        "minecraft:cookie",
+                        "minecraft:sweet_berries")));
         BUILTIN.put("yukino", new Persona(
                 "yukino",
                 "雪乃",
@@ -97,9 +113,25 @@ public final class PersonaRegistry {
                 """,
                 40,
                 "",
-                List.of(),
-                List.of(),
-                List.of()));
+                List.of(
+                        new Persona.CannedLine("calm", "你来啦。"),
+                        new Persona.CannedLine("cold", "……你在想别人吗。"),
+                        new Persona.CannedLine("attached", "只看着我就好。"),
+                        new Persona.CannedLine("uneasy", "你去了好久，我好怕。"),
+                        new Persona.CannedLine("combat-alert", "别受伤，我会心疼的。")),
+                List.of(
+                        "minecraft:cake",
+                        "minecraft:cookie",
+                        "minecraft:sweet_berries",
+                        "minecraft:apple",
+                        "minecraft:pink_petals",
+                        "minecraft:honey_bottle"),
+                List.of(
+                        "minecraft:wither_rose",
+                        "minecraft:rotten_flesh",
+                        "minecraft:diamond",
+                        "minecraft:iron_sword",
+                        "minecraft:book")));
         PERSONAS.putAll(BUILTIN);
     }
 

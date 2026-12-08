@@ -49,6 +49,10 @@ public final class CompanionTracker {
         }
         CompanionData data = CompanionData.get(level.getServer());
         data.recordLocation(npc);
+        if (npc.hasHome() && npc.homePos() != null) {
+            data.noteBirth(level.dimension().location().toString(),
+                    npc.homePos().getX(), npc.homePos().getY(), npc.homePos().getZ());
+        }
 
         UUID boundId = data.boundPlayerUuid();
         if (boundId != null) {
@@ -157,6 +161,10 @@ public final class CompanionTracker {
         }
         CompanionData data = CompanionData.get(server);
         data.bindIfAbsent(player.getUUID());
+        if (player.getUUID().equals(data.boundPlayerUuid())) {
+            player.sendSystemMessage(Component.translatable("message.ollamanpc.welcome")
+                    .withStyle(ChatFormatting.GRAY));
+        }
         OllamaNpcMod.LOGGER.info("[OllamaNPC] companion locator {}", data.describe());
     }
 
