@@ -1,4 +1,4 @@
-# Ollama NPC 开发计划
+# NexusMind 开发计划
 
 Minecraft `1.21.1` / NeoForge `21.1.x`。jar 版本号仍是 `0.1.0`。下一步做 **0.4**。主路在 **0.6** 免费上架时结束。
 

@@ -1,4 +1,4 @@
-# Ollama NPC
+# NexusMind
 
 Minecraft 里的**本地大模型伙伴**：由本机 [Ollama](https://ollama.com) 驱动，而不是云端角色扮演机器人套一层皮肤。
 

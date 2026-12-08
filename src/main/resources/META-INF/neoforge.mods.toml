@@ -5,8 +5,8 @@ license="MIT"
 [[mods]]
 modId="ollamanpc"
 version="0.1.0"
-displayName="Ollama NPC"
-description='''由本地大模型（Ollama）驱动的 Minecraft NPC。'''
+displayName="NexusMind"
+description='''NexusMind：由本地大模型（Ollama）驱动的 Minecraft 智能伙伴。'''
 
 [[dependencies.ollamanpc]]
 modId="neoforge"

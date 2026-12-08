@@ -1,4 +1,4 @@
-# Ollama NPC
+# NexusMind
 
 A **local-LLM companion** for Minecraft: powered by [Ollama](https://ollama.com) on the machine that runs the game, not a cloud roleplay bot with a skin on top.
 
