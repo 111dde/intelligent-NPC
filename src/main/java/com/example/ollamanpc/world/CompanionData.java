@@ -233,9 +233,19 @@ public final class CompanionData extends SavedData {
     }
 
     public void noteVisit(String dimension, int x, int y, int z) {
-        if (this.places.noteVisit(dimension, x, y, z)) {
+        observeVisit(dimension, x, y, z);
+    }
+
+    public PlaceLog.VisitKind observeVisit(String dimension, int x, int y, int z) {
+        PlaceLog.VisitKind kind = this.places.observeVisit(dimension, x, y, z);
+        if (kind == PlaceLog.VisitKind.FIRST) {
             setDirty();
         }
+        return kind;
+    }
+
+    public String placeLabel(String dimension) {
+        return this.places.labelFor(dimension);
     }
 
     public List<String> placeLabels() {

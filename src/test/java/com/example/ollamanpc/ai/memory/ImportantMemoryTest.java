@@ -37,5 +37,7 @@ class ImportantMemoryTest {
         assertFalse(log.noteVisit("minecraft:the_nether", 12, 40, 12));
 
         assertEquals(List.of("出生点在主世界", "一起去过下界"), log.labels());
+        assertEquals(PlaceLog.VisitKind.AGAIN, log.observeVisit("minecraft:the_nether", 1, 1, 1));
+        assertEquals(PlaceLog.VisitKind.FIRST, log.observeVisit("minecraft:the_end", 1, 1, 1));
     }
 }

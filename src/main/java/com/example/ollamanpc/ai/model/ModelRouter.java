@@ -1,6 +1,9 @@
 package com.example.ollamanpc.ai.model;
 
 import com.example.ollamanpc.OllamaNpcMod;
+import com.example.ollamanpc.config.PlayerModelFiles;
+import com.example.ollamanpc.config.PlayerModelOverlay;
+import com.example.ollamanpc.config.PlayerModelPrefs;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -11,16 +14,20 @@ public final class ModelRouter {
     public static final Function<String, String> ENV = System::getenv;
 
     public static Route choose(Purpose purpose, ProviderSettings settings, Function<String, String> keys) {
+        return choose(purpose, settings, keys, PlayerModelPrefs.empty());
+    }
+
+    public static Route choose(Purpose purpose, ProviderSettings settings, Function<String, String> keys,
+                               PlayerModelPrefs prefs) {
         String providerId = settings.providerFor(purpose);
         if (ProviderSettings.OPENAI.equals(providerId)) {
-            if (!settings.cloudEnabled()) {
+            String base = settings.cloudBaseUrl();
+            if (base == null || base.isBlank()) {
                 return Route.failure(providerId, ErrorKind.CLOUD_DISABLED);
             }
-            String key = keys == null ? null : keys.apply(settings.apiKeyEnv());
-            if (key == null || key.isBlank()) {
-                return Route.failure(providerId, ErrorKind.MISSING_KEY);
-            }
-            return new Route(providerId, settings.cloudBaseUrl(), settings.cloudModel(), key, null);
+            // Prefs / UI key first; env var second. Blank is fine for local gateways.
+            String key = PlayerModelOverlay.resolveApiKey(prefs, settings, keys);
+            return new Route(providerId, base, settings.cloudModel(), key, null);
         }
         if (!ProviderSettings.OLLAMA.equals(providerId)) {
             return Route.failure(providerId, ErrorKind.UNKNOWN);
@@ -29,12 +36,17 @@ public final class ModelRouter {
     }
 
     public static CompletableFuture<ChatResponse> chat(ChatRequest request) {
-        return chat(request, ModelSettings.current(), ENV);
+        return chat(request, ModelSettings.current(), ENV, PlayerModelFiles.current());
     }
 
     public static CompletableFuture<ChatResponse> chat(ChatRequest request, ProviderSettings settings,
                                                        Function<String, String> keys) {
-        Route route = choose(request.purpose(), settings, keys);
+        return chat(request, settings, keys, PlayerModelPrefs.empty());
+    }
+
+    public static CompletableFuture<ChatResponse> chat(ChatRequest request, ProviderSettings settings,
+                                                       Function<String, String> keys, PlayerModelPrefs prefs) {
+        Route route = choose(request.purpose(), settings, keys, prefs);
         if (!route.ok()) {
             OllamaNpcMod.LOGGER.info("[OllamaNPC] route {}", route.logLine(request.purpose(), 0L));
             return CompletableFuture.completedFuture(
@@ -64,7 +76,12 @@ public final class ModelRouter {
     }
 
     public static CompletableFuture<ChatResponse> health(ProviderSettings settings, Function<String, String> keys) {
-        Route route = choose(Purpose.DIALOGUE, settings, keys);
+        return health(settings, keys, PlayerModelPrefs.empty());
+    }
+
+    public static CompletableFuture<ChatResponse> health(ProviderSettings settings, Function<String, String> keys,
+                                                         PlayerModelPrefs prefs) {
+        Route route = choose(Purpose.DIALOGUE, settings, keys, prefs);
         if (!route.ok()) {
             return CompletableFuture.completedFuture(
                     ChatResponse.failure(route.providerId(), "", route.error(), route.error().name()));
@@ -77,6 +94,10 @@ public final class ModelRouter {
             return new OpenAiCompatibleProvider(route.baseUrl(), route.model(), route.apiKey());
         }
         return new OllamaProvider(route.baseUrl(), route.model());
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private ModelRouter() {

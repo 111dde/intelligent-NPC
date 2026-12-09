@@ -44,6 +44,7 @@ public final class ModConfig {
     private static final ModConfigSpec.IntValue FOLLOW_TELEPORT_BLOCKS;
     private static final ModConfigSpec.DoubleValue FLEE_BELOW_HEALTH;
     private static final ModConfigSpec.BooleanValue EVENTS_ENABLED;
+    private static final ModConfigSpec.BooleanValue COMBAT_ASSIST;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -166,6 +167,8 @@ public final class ModConfig {
                 .defineInRange("fleeBelowHealth", 8.0D, 0.0D, 20.0D);
         EVENTS_ENABLED = builder.comment("Spontaneous lines for low health, night, rain, and similar world events")
                 .define("eventsEnabled", true);
+        COMBAT_ASSIST = builder.comment("When hostiles are nearby she looks, backs away, and may warn. She does not attack.")
+                .define("combatAssist", true);
         builder.pop();
 
         SPEC = builder.build();
@@ -188,7 +191,7 @@ public final class ModConfig {
                 UNEASY_AFTER_SECONDS.get(), SESSION_IDLE_SECONDS.get(), SESSION_END_DISTANCE.get(),
                 RESET_AFFINITY_ON_PERSONA_SWITCH.get(),
                 FOLLOW_ENABLED.get(), FOLLOW_MIN_AFFINITY.get(), FOLLOW_TELEPORT_BLOCKS.get(),
-                FLEE_BELOW_HEALTH.get(), EVENTS_ENABLED.get());
+                FLEE_BELOW_HEALTH.get(), EVENTS_ENABLED.get(), COMBAT_ASSIST.get());
     }
 
     private static Snapshot fallback() {
@@ -197,7 +200,7 @@ public final class ModConfig {
                 10.0D, 0.2D, 1.0D, 0.5D, -2.0D, 0.5D, 1.5D, 1.5D, 2.0D, 0.4D,
                 0.4D, 0.15D, 1.0D, true, 4,
                 4000, 64, 5, 120, 45, 16, false,
-                true, 0.0D, 32, 8.0D, true);
+                true, 0.0D, 32, 8.0D, true, true);
     }
 
     public record Snapshot(String baseUrl, String model, int timeoutSeconds,
@@ -215,7 +218,7 @@ public final class ModConfig {
                            int uneasyAfterSeconds, int sessionIdleSeconds, int sessionEndDistance,
                            boolean resetAffinityOnPersonaSwitch,
                            boolean followEnabled, double followMinAffinity, int followTeleportBlocks,
-                           double fleeBelowHealth, boolean eventsEnabled) {
+                           double fleeBelowHealth, boolean eventsEnabled, boolean combatAssist) {
     }
 
     private ModConfig() {

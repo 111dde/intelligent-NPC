@@ -84,6 +84,19 @@ public final class CompanionTracker {
     }
 
     @Nullable
+    public static ServerPlayer findBoundPlayer(MinecraftServer server) {
+        UUID id = CompanionData.get(server).boundPlayerUuid();
+        if (id == null) {
+            return null;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(id);
+        if (player == null || !player.isAlive() || player.isSpectator()) {
+            return null;
+        }
+        return player;
+    }
+
+    @Nullable
     public static AiNpcEntity findLoaded(MinecraftServer server) {
         CompanionData data = CompanionData.get(server);
         UUID id = data.companionUuid();

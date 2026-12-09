@@ -51,6 +51,18 @@ class BehaviorTest {
     }
 
     @Test
+    void idleWanderAndRestNeedQuietConditions() {
+        assertFalse(IdleBehavior.canWander(true, true, 3.0D, 0.0D, 200));
+        assertFalse(IdleBehavior.canWander(false, true, 3.0D, 0.2D, 200));
+        assertTrue(IdleBehavior.canWander(false, true, 3.0D, 0.0D, IdleBehavior.STILL_SECONDS * 20));
+        assertFalse(IdleBehavior.canRest(false, true, false, 0));
+        assertTrue(IdleBehavior.canRest(false, true, true, 0));
+        assertTrue(IdleBehavior.canRest(false, false, false, 0));
+        assertFalse(IdleBehavior.canRest(false, false, true, 2));
+        assertTrue(IdleBehavior.dailyBlocked(false, false, true, false, false));
+    }
+
+    @Test
     void worldEdgesFireOncePerChange() {
         assertTrue(BehaviorSignals.healthDropped(false, 5.0F));
         assertFalse(BehaviorSignals.healthDropped(true, 4.0F));

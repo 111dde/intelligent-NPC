@@ -7,7 +7,12 @@ import com.example.ollamanpc.network.ModNetwork;
 import com.example.ollamanpc.network.NpcDialoguePayload;
 import com.example.ollamanpc.network.NpcReactionPayload;
 import com.example.ollamanpc.network.NpcReplyPayload;
+import com.example.ollamanpc.network.PersonaCatalogPayload;
+import com.example.ollamanpc.network.PersonaDetailPayload;
+import com.example.ollamanpc.persona.Persona;
+import com.example.ollamanpc.persona.PersonaParser;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -26,6 +31,8 @@ public final class ClientNetwork {
         registrar.playToClient(NpcReplyPayload.TYPE, NpcReplyPayload.CODEC, ClientNetwork::onReply);
         registrar.playToClient(NpcReactionPayload.TYPE, NpcReactionPayload.CODEC, ClientNetwork::onReaction);
         registrar.playToClient(MemoryViewPayload.TYPE, MemoryViewPayload.CODEC, ClientNetwork::onMemory);
+        registrar.playToClient(PersonaCatalogPayload.TYPE, PersonaCatalogPayload.CODEC, ClientNetwork::onPersonaCatalog);
+        registrar.playToClient(PersonaDetailPayload.TYPE, PersonaDetailPayload.CODEC, ClientNetwork::onPersonaDetail);
     }
 
     private static void onDialogue(NpcDialoguePayload payload, IPayloadContext context) {
@@ -38,6 +45,28 @@ public final class ClientNetwork {
 
     private static void onMemory(MemoryViewPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> DialogueClient.showMemory(payload));
+    }
+
+    private static void onPersonaCatalog(PersonaCatalogPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> DialogueClient.openPersonaSelect(payload));
+    }
+
+    private static void onPersonaDetail(PersonaDetailPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.level == null
+                    || !(minecraft.level.getEntity(payload.entityId()) instanceof AiNpcEntity npc)) {
+                return;
+            }
+            Persona persona;
+            try {
+                persona = PersonaParser.parse(payload.json());
+            } catch (Exception e) {
+                return;
+            }
+            Screen parent = minecraft.screen instanceof PersonaSelectScreen select ? select : minecraft.screen;
+            minecraft.setScreen(new PersonaEditScreen(npc, parent, persona, payload.builtin()));
+        });
     }
 
     private static void onReaction(NpcReactionPayload payload, IPayloadContext context) {

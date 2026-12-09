@@ -70,10 +70,6 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
 
     @Override
     public CompletableFuture<ChatResponse> chat(ChatRequest request) {
-        if (this.apiKey.isBlank()) {
-            return CompletableFuture.completedFuture(
-                    ChatResponse.failure(ID, this.model, ErrorKind.MISSING_KEY, "missing key"));
-        }
         JsonObject body = body(this.model, request.messages(), request.jsonMode(), request.maxTokens());
         return send(this.baseUrl + "/chat/completions", request.timeout(), body.toString(),
                 OpenAiCompatibleProvider::readContent);
@@ -81,10 +77,6 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
 
     @Override
     public CompletableFuture<ChatResponse> health() {
-        if (this.apiKey.isBlank()) {
-            return CompletableFuture.completedFuture(
-                    ChatResponse.failure(ID, this.model, ErrorKind.MISSING_KEY, "missing key"));
-        }
         return send(this.baseUrl + "/models", Duration.ofSeconds(10), null, body -> "ok");
     }
 
@@ -92,9 +84,11 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
                                                  ContentReader reader) {
         HttpRequest httpRequest;
         try {
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(timeout)
-                    .header("Authorization", authorizationHeader(this.apiKey));
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url)).timeout(timeout);
+            // Local OpenAI-compatible gateways often need no key; skip the header when blank.
+            if (!this.apiKey.isBlank()) {
+                builder.header("Authorization", authorizationHeader(this.apiKey));
+            }
             if (json == null) {
                 httpRequest = builder.GET().build();
             } else {

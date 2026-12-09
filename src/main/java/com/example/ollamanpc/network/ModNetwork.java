@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @EventBusSubscriber(modid = OllamaNpcMod.MODID)
 public final class ModNetwork {
 
-    public static final String PROTOCOL_VERSION = "3";
+    public static final String PROTOCOL_VERSION = "4";
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -25,6 +25,14 @@ public final class ModNetwork {
                 ServerActionHandler::handle);
         registrar.playToServer(CloseDialoguePayload.TYPE, CloseDialoguePayload.CODEC,
                 ServerCloseDialogueHandler::handle);
+        registrar.playToServer(PersonaCatalogRequestPayload.TYPE, PersonaCatalogRequestPayload.CODEC,
+                ServerPersonaHandler::handleCatalog);
+        registrar.playToServer(PersonaDetailRequestPayload.TYPE, PersonaDetailRequestPayload.CODEC,
+                ServerPersonaHandler::handleDetail);
+        registrar.playToServer(PersonaSelectPayload.TYPE, PersonaSelectPayload.CODEC,
+                ServerPersonaHandler::handleSelect);
+        registrar.playToServer(PersonaSavePayload.TYPE, PersonaSavePayload.CODEC,
+                ServerPersonaHandler::handleSave);
     }
 
     private ModNetwork() {

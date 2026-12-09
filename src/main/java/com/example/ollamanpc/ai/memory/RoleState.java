@@ -1,5 +1,6 @@
 package com.example.ollamanpc.ai.memory;
 
+import com.example.ollamanpc.ai.behavior.AffinityCooldown;
 import com.example.ollamanpc.ai.prompt.Mood;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -7,7 +8,9 @@ import net.minecraft.nbt.Tag;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -27,6 +30,10 @@ public final class RoleState {
     private static final String KEY_SNAPSHOT = "WorldSnapshot";
     private static final String KEY_EPISODES = "Episodes";
     private static final String KEY_FACTS = "RelationFacts";
+    private static final String KEY_TRUST = "Trust";
+    private static final String KEY_FAMILIARITY = "Familiarity";
+    private static final String KEY_AFFINITY_ACTIONS = "AffinityActions";
+    private static final String KEY_NEXT_GREET = "NextGreetTick";
 
     private Mood mood = Mood.CALM;
     private long moodExpireTick;
@@ -34,6 +41,12 @@ public final class RoleState {
     private UUID boundPlayerUuid;
     private long lastSeenTick;
     private String relation = "";
+    /** Reserved 0–100. Not used in 0.5 calculations. */
+    private float trust;
+    /** Reserved 0–100. Not used in 0.5 calculations. */
+    private float familiarity;
+    private long nextGreetTick;
+    private final AffinityCooldown affinityCooldown = new AffinityCooldown();
     private WorldSnapshot worldSnapshot = WorldSnapshot.empty();
     private final List<Episode> episodes = new ArrayList<>();
     private final List<RelationFact> relationFacts = new ArrayList<>();
@@ -79,6 +92,34 @@ public final class RoleState {
 
     public void setRelation(String relation) {
         this.relation = relation == null ? "" : relation;
+    }
+
+    public float trust() {
+        return this.trust;
+    }
+
+    public void setTrust(float trust) {
+        this.trust = clampMetric(trust);
+    }
+
+    public float familiarity() {
+        return this.familiarity;
+    }
+
+    public void setFamiliarity(float familiarity) {
+        this.familiarity = clampMetric(familiarity);
+    }
+
+    public AffinityCooldown affinityCooldown() {
+        return this.affinityCooldown;
+    }
+
+    public boolean canGreet(long gameTime) {
+        return gameTime >= this.nextGreetTick;
+    }
+
+    public void markGreet(long gameTime, int cooldownTicks) {
+        this.nextGreetTick = gameTime + Math.max(1, cooldownTicks);
     }
 
     public WorldSnapshot worldSnapshot() {
@@ -183,6 +224,10 @@ public final class RoleState {
         }
         tag.putLong(KEY_LAST_SEEN, this.lastSeenTick);
         tag.putString(KEY_RELATION, this.relation);
+        tag.putFloat(KEY_TRUST, this.trust);
+        tag.putFloat(KEY_FAMILIARITY, this.familiarity);
+        tag.putLong(KEY_NEXT_GREET, this.nextGreetTick);
+        tag.put(KEY_AFFINITY_ACTIONS, saveAffinityActions());
         tag.put(KEY_SNAPSHOT, saveSnapshot(this.worldSnapshot));
         ListTag list = new ListTag();
         for (Episode episode : this.episodes) {
@@ -203,6 +248,22 @@ public final class RoleState {
         this.boundPlayerUuid = tag.hasUUID(KEY_BOUND) ? tag.getUUID(KEY_BOUND) : null;
         this.lastSeenTick = tag.getLong(KEY_LAST_SEEN);
         this.relation = tag.getString(KEY_RELATION);
+        this.trust = tag.contains(KEY_TRUST) ? clampMetric(tag.getFloat(KEY_TRUST)) : 0.0F;
+        this.familiarity = tag.contains(KEY_FAMILIARITY)
+                ? clampMetric(tag.getFloat(KEY_FAMILIARITY)) : 0.0F;
+        this.nextGreetTick = tag.getLong(KEY_NEXT_GREET);
+        HashMap<String, Long> loadedActions = new HashMap<>();
+        if (tag.contains(KEY_AFFINITY_ACTIONS, Tag.TAG_LIST)) {
+            ListTag actions = tag.getList(KEY_AFFINITY_ACTIONS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < actions.size(); i++) {
+                CompoundTag entry = actions.getCompound(i);
+                String action = entry.getString("Action");
+                if (!action.isBlank()) {
+                    loadedActions.put(action, entry.getLong("Next"));
+                }
+            }
+        }
+        this.affinityCooldown.load(loadedActions);
         if (tag.contains(KEY_SNAPSHOT, Tag.TAG_COMPOUND)) {
             this.worldSnapshot = loadSnapshot(tag.getCompound(KEY_SNAPSHOT));
         }
@@ -216,6 +277,21 @@ public final class RoleState {
         for (int i = 0; i < facts.size(); i++) {
             this.relationFacts.add(loadFact(facts.getCompound(i)));
         }
+    }
+
+    private ListTag saveAffinityActions() {
+        ListTag list = new ListTag();
+        for (Map.Entry<String, Long> entry : this.affinityCooldown.snapshot().entrySet()) {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Action", entry.getKey());
+            tag.putLong("Next", entry.getValue());
+            list.add(tag);
+        }
+        return list;
+    }
+
+    private static float clampMetric(float value) {
+        return Math.max(0.0F, Math.min(100.0F, value));
     }
 
     private static CompoundTag saveSnapshot(WorldSnapshot snap) {

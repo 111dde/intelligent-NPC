@@ -146,6 +146,12 @@ public final class PersonaRegistry {
                 try {
                     String json = Files.readString(file, StandardCharsets.UTF_8);
                     Persona persona = PersonaParser.parse(json);
+                    if (isBuiltin(persona.id())) {
+                        OllamaNpcMod.LOGGER.warn(
+                                "[OllamaNPC] skipped {} — built-in persona ids are read-only; save a copy under a new id",
+                                file.getFileName());
+                        continue;
+                    }
                     PERSONAS.put(persona.id(), persona);
                     OllamaNpcMod.LOGGER.info("[OllamaNPC] loaded persona {} from {}",
                             persona.id(), file.getFileName());
@@ -168,8 +174,39 @@ public final class PersonaRegistry {
         return id != null && PERSONAS.containsKey(id);
     }
 
+    public static boolean isBuiltin(String id) {
+        return id != null && BUILTIN.containsKey(id);
+    }
+
+    /** Puts a loaded/saved persona into the live map without wiping the rest. */
+    public static void put(Persona persona) {
+        if (persona == null || persona.id().isBlank()) {
+            return;
+        }
+        PERSONAS.put(persona.id(), persona);
+    }
+
     public static Map<String, Persona> all() {
         return Collections.unmodifiableMap(PERSONAS);
+    }
+
+    /**
+     * Compact catalog for the select UI.
+     * Each line: {@code id\tdisplayName\tbuiltin|custom}
+     */
+    public static String catalogText() {
+        StringBuilder out = new StringBuilder();
+        for (Persona persona : PERSONAS.values()) {
+            if (!out.isEmpty()) {
+                out.append('\n');
+            }
+            out.append(persona.id())
+                    .append('\t')
+                    .append(persona.displayName().replace('\t', ' ').replace('\n', ' '))
+                    .append('\t')
+                    .append(isBuiltin(persona.id()) ? "builtin" : "custom");
+        }
+        return out.toString();
     }
 
     private PersonaRegistry() {

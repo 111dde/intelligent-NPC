@@ -2,9 +2,11 @@ package com.example.ollamanpc.client;
 
 import com.example.ollamanpc.ai.ChatTurn;
 import com.example.ollamanpc.ai.NpcInteractions;
+import com.example.ollamanpc.ai.behavior.RelationStage;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.network.ChatToNpcPayload;
 import com.example.ollamanpc.network.NpcActionPayload;
+import com.example.ollamanpc.network.PersonaCatalogRequestPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -43,8 +45,8 @@ public class NpcDialogueScreen extends Screen {
     private static final int BUTTON_HEIGHT = 20;
     private static final int INPUT_AREA_HEIGHT = 56;
 
-    /** Where the button column starts, after the name, persona line and the two bars. */
-    private static final int BUTTON_TOP_OFFSET = 90;
+    /** Where the button column starts, after the name, persona, bars and relation line. */
+    private static final int BUTTON_TOP_OFFSET = 102;
 
     private final AiNpcEntity npc;
     private final List<ChatTurn> history;
@@ -99,9 +101,14 @@ public class NpcDialogueScreen extends Screen {
                 .build());
         y += BUTTON_HEIGHT + 4;
 
+        int half = (innerWidth - 4) / 2;
         this.addRenderableWidget(Button
-                .builder(Component.translatable("screen.ollamanpc.persona"), b -> sendAction(NpcInteractions.PERSONA))
-                .bounds(left, y, innerWidth, BUTTON_HEIGHT)
+                .builder(Component.translatable("screen.ollamanpc.persona"), b -> openPersonaPanel())
+                .bounds(left, y, half, BUTTON_HEIGHT)
+                .build());
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.model"), b -> showModelHint())
+                .bounds(left + half + 4, y, half, BUTTON_HEIGHT)
                 .build());
         y += BUTTON_HEIGHT + 4;
 
@@ -131,12 +138,36 @@ public class NpcDialogueScreen extends Screen {
                 .bounds(left + (control + gap), y, control, BUTTON_HEIGHT)
                 .build());
         this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.sit"), b -> sendAction(NpcInteractions.SIT))
+                .bounds(left + (control + gap) * 2, y, control, BUTTON_HEIGHT)
+                .build());
+        this.addRenderableWidget(Button
                 .builder(Component.translatable("screen.ollamanpc.recall"), b -> sendAction(NpcInteractions.RECALL))
+                .bounds(left + (control + gap) * 3, y, control, BUTTON_HEIGHT)
+                .build());
+        y += BUTTON_HEIGHT + 4;
+
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.set_home"), b -> sendAction(NpcInteractions.SET_HOME))
+                .bounds(left, y, control, BUTTON_HEIGHT)
+                .build());
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.go_home"), b -> sendAction(NpcInteractions.GO_HOME))
+                .bounds(left + (control + gap), y, control, BUTTON_HEIGHT)
+                .build());
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.resume"), b -> sendAction(NpcInteractions.RESUME))
                 .bounds(left + (control + gap) * 2, y, control, BUTTON_HEIGHT)
                 .build());
         this.addRenderableWidget(Button
                 .builder(Component.translatable("screen.ollamanpc.memory"), b -> toggleMemory())
                 .bounds(left + (control + gap) * 3, y, control, BUTTON_HEIGHT)
+                .build());
+        y += BUTTON_HEIGHT + 4;
+
+        this.addRenderableWidget(Button
+                .builder(Component.translatable("screen.ollamanpc.return_gifts"), b -> sendAction(NpcInteractions.RETURN_GIFTS))
+                .bounds(left, y, innerWidth, BUTTON_HEIGHT)
                 .build());
         y += BUTTON_HEIGHT + 8;
 
@@ -167,6 +198,17 @@ public class NpcDialogueScreen extends Screen {
 
     private void sendAction(String action) {
         PacketDistributor.sendToServer(new NpcActionPayload(this.npc.getId(), action));
+    }
+
+    private void openPersonaPanel() {
+        PacketDistributor.sendToServer(new PersonaCatalogRequestPayload(this.npc.getId()));
+    }
+
+    private void showModelHint() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null) {
+            minecraft.setScreen(new ModelConfigScreen(this));
+        }
     }
 
     /** Turns the player toward the NPC so it fills the gap between the panels. */
@@ -292,8 +334,12 @@ public class NpcDialogueScreen extends Screen {
 
         y = bar(graphics, x, y, innerWidth, "生命",
                 this.npc.getHealth(), this.npc.getMaxHealth(), 0xFFE04040);
-        bar(graphics, x, y, innerWidth, "好感",
+        y = bar(graphics, x, y, innerWidth, "好感",
                 this.npc.affinity(), 100.0F, 0xFFFF66CC);
+        graphics.drawString(this.font,
+                Component.translatable("screen.ollamanpc.relation_stage",
+                        RelationStage.label(RelationStage.of(this.npc.affinity()))),
+                x, y, LABEL_COLOR, false);
     }
 
     /** Whole numbers print clean; fractional affinity keeps one decimal. */

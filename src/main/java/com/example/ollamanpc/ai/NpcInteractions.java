@@ -1,5 +1,6 @@
 package com.example.ollamanpc.ai;
 
+import com.example.ollamanpc.ai.behavior.AffinityGain;
 import com.example.ollamanpc.ai.memory.Episode;
 import com.example.ollamanpc.ai.memory.ImportantMemory;
 import com.example.ollamanpc.ai.memory.RelationFact;
@@ -47,6 +48,11 @@ public final class NpcInteractions {
     public static final String RECALL = "recall";
     public static final String MEMORY = "memory";
     public static final String PERSONA = "persona";
+    public static final String SIT = "sit";
+    public static final String SET_HOME = "set_home";
+    public static final String GO_HOME = "go_home";
+    public static final String RESUME = "resume";
+    public static final String RETURN_GIFTS = "return_gifts";
 
     public static void perform(ServerPlayer player, AiNpcEntity npc, String action) {
         switch (action) {
@@ -59,6 +65,11 @@ public final class NpcInteractions {
             case RECALL -> recall(player, npc);
             case MEMORY -> showMemory(player, npc);
             case PERSONA -> switchPersona(player, npc);
+            case SIT -> sit(player, npc);
+            case SET_HOME -> setHome(player, npc);
+            case GO_HOME -> goHome(player, npc);
+            case RESUME -> resume(player, npc);
+            case RETURN_GIFTS -> returnGifts(player, npc);
             default -> {
                 // Unknown action: ignore rather than guess.
             }
@@ -75,7 +86,7 @@ public final class NpcInteractions {
     }
 
     private static void follow(ServerPlayer player, AiNpcEntity npc) {
-        npc.setOrderedWait(false);
+        npc.resumeOrders();
         player.sendSystemMessage(Component.translatable("command.ollamanpc.follow"));
     }
 
@@ -85,10 +96,55 @@ public final class NpcInteractions {
         player.sendSystemMessage(Component.translatable("command.ollamanpc.wait"));
     }
 
+    private static void sit(ServerPlayer player, AiNpcEntity npc) {
+        npc.setOrderedSit(true);
+        npc.getNavigation().stop();
+        player.sendSystemMessage(Component.translatable("message.ollamanpc.sit"));
+    }
+
+    private static void setHome(ServerPlayer player, AiNpcEntity npc) {
+        npc.setPlayerHome(player.level().dimension().location().toString(), player.blockPosition());
+        player.sendSystemMessage(Component.translatable("message.ollamanpc.home_set"));
+    }
+
+    private static void goHome(ServerPlayer player, AiNpcEntity npc) {
+        if (!npc.hasPlayerHome() && !npc.hasHome()) {
+            player.sendSystemMessage(Component.translatable("message.ollamanpc.home_missing"));
+            return;
+        }
+        npc.setOrderedGoHome(true);
+        player.sendSystemMessage(Component.translatable("message.ollamanpc.go_home"));
+    }
+
+    private static void resume(ServerPlayer player, AiNpcEntity npc) {
+        npc.resumeOrders();
+        player.sendSystemMessage(Component.translatable("message.ollamanpc.resume"));
+    }
+
+    private static void returnGifts(ServerPlayer player, AiNpcEntity npc) {
+        List<ItemStack> gifts = npc.pouch().takeAll();
+        ItemStack hand = npc.getMainHandItem();
+        if (!hand.isEmpty()) {
+            gifts.add(hand.copy());
+            npc.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
+        if (gifts.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("message.ollamanpc.gifts_empty"));
+            return;
+        }
+        for (ItemStack stack : gifts) {
+            if (!player.getInventory().add(stack)) {
+                player.drop(stack, false);
+            }
+        }
+        player.sendSystemMessage(Component.translatable("message.ollamanpc.gifts_returned", gifts.size()));
+    }
+
     private static void recall(ServerPlayer player, AiNpcEntity npc) {
         if (player.getServer() == null) {
             return;
         }
+        npc.resumeOrders();
         BlockPos before = npc.blockPosition();
         var dimension = npc.level().dimension();
         AiNpcEntity moved = CompanionMover.bring(player.getServer(), player);
@@ -128,15 +184,18 @@ public final class NpcInteractions {
         ItemStack gift = held.copyWithCount(1);
         held.shrink(1);
 
-        // The NPC actually holds what it was given, so the model reflects the gift.
-        // Anything already in that hand is dropped rather than silently destroyed.
+        // One gift stays in her hand for display; only the previous hand item goes to the pouch.
         ItemStack previous = npc.getItemBySlot(EquipmentSlot.MAINHAND);
         if (!previous.isEmpty()) {
-            npc.spawnAtLocation(previous);
+            if (!npc.pouch().offer(previous)) {
+                npc.spawnAtLocation(previous);
+            }
         }
         npc.setItemInHand(InteractionHand.MAIN_HAND, gift);
-        npc.addAffinity(delta);
-        if (disliked) {
+        AffinityGain.Outcome gain = AffinityGain.apply(
+                npc.roleState(), GIFT, npc.level().getGameTime(), delta);
+        npc.addAffinity(gain.applied());
+        if (disliked && !gain.blocked()) {
             npc.roleState().setColdUntil(npc.level().getGameTime() + 20L * 60 * 3);
         }
         rememberGift(npc, player, itemName, disliked);
@@ -150,9 +209,12 @@ public final class NpcInteractions {
         player.level().playSound(null, npc.blockPosition(), SoundEvents.ITEM_PICKUP,
                 SoundSource.NEUTRAL, 0.6F, 1.4F);
         playReaction(npc, "gift_react");
+        if (gain.blocked()) {
+            player.sendSystemMessage(Component.translatable("message.ollamanpc.affinity.cooled"));
+        }
 
         String event = PersonaReactions.giftEvent(npc.personaId(), itemName, disliked);
-        NpcBrain.onInteraction(player, npc, event, delta, "礼物 " + itemName);
+        NpcBrain.onInteraction(player, npc, event, gain.applied(), "礼物 " + itemName);
     }
 
     /**
@@ -164,16 +226,21 @@ public final class NpcInteractions {
         double delta = SceneContext.affinityFor(scene, ModConfig.snapshot())
                 * PersonaReactions.touchScale(npc.personaId(), reactionAnim);
 
-        npc.addAffinity(delta);
+        AffinityGain.Outcome gain = AffinityGain.apply(
+                npc.roleState(), reactionAnim, npc.level().getGameTime(), delta);
+        npc.addAffinity(gain.applied());
         rememberTouch(npc, player, scene, reactionAnim);
         player.swing(InteractionHand.MAIN_HAND);
         player.level().playSound(null, npc.blockPosition(), SoundEvents.PLAYER_ATTACK_NODAMAGE,
                 SoundSource.NEUTRAL, 0.4F, 1.8F);
         playReaction(npc, reactionAnim);
+        if (gain.blocked()) {
+            player.sendSystemMessage(Component.translatable("message.ollamanpc.affinity.cooled"));
+        }
 
         NpcBrain.onInteraction(player, npc,
                 PersonaReactions.touchEvent(npc.personaId(), reactionAnim),
-                delta,
+                gain.applied(),
                 "互动·" + SceneContext.describe(scene));
     }
 

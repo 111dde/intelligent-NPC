@@ -4,6 +4,8 @@ import com.example.ollamanpc.ai.Conversation;
 import com.example.ollamanpc.ai.NpcBrain;
 import com.example.ollamanpc.ai.QueuedTalk;
 import com.example.ollamanpc.ai.RequestGate;
+import com.example.ollamanpc.ai.behavior.CompanionPouch;
+import com.example.ollamanpc.ai.behavior.RelationStage;
 import com.example.ollamanpc.ai.memory.DialogueSession;
 import com.example.ollamanpc.ai.memory.RoleState;
 import com.example.ollamanpc.ai.memory.Sessions;
@@ -49,6 +51,12 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
+    private static final RawAnimation SIT = RawAnimation.begin().thenLoop("sit");
+    private static final RawAnimation REST = RawAnimation.begin().thenLoop("rest");
+
+    public static final byte POSE_STAND = 0;
+    public static final byte POSE_SIT = 1;
+    public static final byte POSE_REST = 2;
 
     /**
      * Affinity is stored in tenths. Half-point gains are common and there is no
@@ -71,6 +79,8 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
             SynchedEntityData.defineId(AiNpcEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_AFFINITY =
             SynchedEntityData.defineId(AiNpcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Byte> DATA_POSE =
+            SynchedEntityData.defineId(AiNpcEntity.class, EntityDataSerializers.BYTE);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final Conversation conversation = new Conversation();
@@ -92,9 +102,17 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     private boolean eventRequest;
     private boolean panelOpen;
     private boolean orderedWait;
+    private boolean orderedSit;
+    private boolean orderedGoHome;
     private boolean hasHome;
     private BlockPos homePos = BlockPos.ZERO;
+    private boolean hasPlayerHome;
+    private BlockPos playerHomePos = BlockPos.ZERO;
+    private String playerHomeDimension = "";
+    private final CompanionPouch pouch = new CompanionPouch();
+    private int playerStillTicks;
     private long teleportNotBefore;
+    private long careApproachUntil;
 
     public AiNpcEntity(EntityType<? extends AiNpcEntity> type, Level level) {
         super(type, level);
@@ -111,15 +129,20 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     protected void registerGoals() {
-        // 0 float, 1 flee, 2 wait, 3 follow, 4 threat, 5 player, 6 glance, 7 home.
+        // 0 float, 1 flee, 2 wait, 3 combat assist, 4 follow,
+        // 5 sit, 6 rest, 7 wander, 8 look threat, 9 player, 10 glance, 11 home.
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, CompanionGoals.flee(this));
         this.goalSelector.addGoal(2, CompanionGoals.wait(this));
-        this.goalSelector.addGoal(3, CompanionGoals.follow(this));
-        this.goalSelector.addGoal(4, CompanionGoals.lookAtThreat(this));
-        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
-        this.goalSelector.addGoal(7, CompanionGoals.returnHome(this));
+        this.goalSelector.addGoal(3, CompanionGoals.combatAssist(this));
+        this.goalSelector.addGoal(4, CompanionGoals.follow(this));
+        this.goalSelector.addGoal(5, CompanionGoals.sit(this));
+        this.goalSelector.addGoal(6, CompanionGoals.rest(this));
+        this.goalSelector.addGoal(7, CompanionGoals.wander(this));
+        this.goalSelector.addGoal(8, CompanionGoals.lookAtThreat(this));
+        this.goalSelector.addGoal(9, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(10, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(11, CompanionGoals.returnHome(this));
     }
 
     /**
@@ -177,6 +200,7 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
         builder.define(DATA_PERSONA, PersonaRegistry.DEFAULT_ID);
         builder.define(DATA_AFFINITY, Math.round((float) ModConfig.snapshot().affinityInitial()
                 * AFFINITY_UNITS_PER_POINT));
+        builder.define(DATA_POSE, POSE_STAND);
     }
 
     public String personaId() {
@@ -214,8 +238,11 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     public void addAffinity(double points) {
         float before = affinity();
         setAffinityUnits(affinityUnits() + (int) Math.round(points * AFFINITY_UNITS_PER_POINT));
-        if (!this.level().isClientSide && affinity() > before) {
-            CompanionEvents.onAffinity(this, affinity());
+        if (!this.level().isClientSide) {
+            this.roleState.setRelation(RelationStage.label(RelationStage.of(affinity())));
+            if (affinity() > before) {
+                CompanionEvents.onAffinity(this, affinity());
+            }
         }
     }
 
@@ -260,6 +287,7 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
                 this.homePos = this.blockPosition();
             }
             CompanionTracker.onNpcTick(this);
+            tickPlayerStill();
             Sessions.tick(this);
             if (this.requests.expired(this.level().getGameTime())) {
                 NpcBrain.abandon(this);
@@ -286,6 +314,14 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
         tag.putInt("HomeY", this.homePos.getY());
         tag.putInt("HomeZ", this.homePos.getZ());
         tag.putBoolean("OrderedWait", this.orderedWait);
+        tag.putBoolean("OrderedSit", this.orderedSit);
+        tag.putBoolean("OrderedGoHome", this.orderedGoHome);
+        tag.putBoolean("HasPlayerHome", this.hasPlayerHome);
+        tag.putInt("PlayerHomeX", this.playerHomePos.getX());
+        tag.putInt("PlayerHomeY", this.playerHomePos.getY());
+        tag.putInt("PlayerHomeZ", this.playerHomePos.getZ());
+        tag.putString("PlayerHomeDimension", this.playerHomeDimension);
+        tag.put("Pouch", this.pouch.save(this.registryAccess()));
     }
 
     @Override
@@ -307,7 +343,19 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
             this.homePos = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
         }
         this.orderedWait = tag.getBoolean("OrderedWait");
+        this.orderedSit = tag.getBoolean("OrderedSit");
+        this.orderedGoHome = tag.getBoolean("OrderedGoHome");
+        this.hasPlayerHome = tag.getBoolean("HasPlayerHome");
+        if (this.hasPlayerHome) {
+            this.playerHomePos = new BlockPos(
+                    tag.getInt("PlayerHomeX"), tag.getInt("PlayerHomeY"), tag.getInt("PlayerHomeZ"));
+            this.playerHomeDimension = tag.getString("PlayerHomeDimension");
+        }
+        if (tag.contains("Pouch", Tag.TAG_COMPOUND)) {
+            this.pouch.load(tag.getCompound("Pouch"), this.registryAccess());
+        }
         applyPersonaName();
+        syncIdlePose();
     }
 
     public Conversation conversation() {
@@ -344,6 +392,81 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
     public void setOrderedWait(boolean orderedWait) {
         this.orderedWait = orderedWait;
+        if (orderedWait) {
+            this.orderedSit = false;
+            this.orderedGoHome = false;
+            setResting(false);
+            syncIdlePose();
+        }
+    }
+
+    public boolean isOrderedSit() {
+        return this.orderedSit;
+    }
+
+    public void setOrderedSit(boolean orderedSit) {
+        this.orderedSit = orderedSit;
+        if (orderedSit) {
+            this.orderedWait = false;
+            this.orderedGoHome = false;
+            setResting(false);
+            setSyncedPose(POSE_SIT);
+        } else {
+            syncIdlePose();
+        }
+    }
+
+    public boolean isOrderedGoHome() {
+        return this.orderedGoHome;
+    }
+
+    public void setOrderedGoHome(boolean orderedGoHome) {
+        this.orderedGoHome = orderedGoHome;
+        if (orderedGoHome) {
+            this.orderedWait = false;
+            this.orderedSit = false;
+            setResting(false);
+            syncIdlePose();
+        }
+    }
+
+    public void resumeOrders() {
+        this.orderedWait = false;
+        this.orderedSit = false;
+        this.orderedGoHome = false;
+        setResting(false);
+        syncIdlePose();
+    }
+
+    public boolean isSittingPose() {
+        return this.entityData.get(DATA_POSE) == POSE_SIT;
+    }
+
+    public boolean isRestingPose() {
+        return this.entityData.get(DATA_POSE) == POSE_REST;
+    }
+
+    public void setResting(boolean resting) {
+        if (this.level().isClientSide) {
+            return;
+        }
+        if (resting) {
+            if (!this.orderedSit) {
+                setSyncedPose(POSE_REST);
+            }
+        } else if (!this.orderedSit) {
+            setSyncedPose(POSE_STAND);
+        }
+    }
+
+    private void syncIdlePose() {
+        if (!this.level().isClientSide) {
+            setSyncedPose(this.orderedSit ? POSE_SIT : POSE_STAND);
+        }
+    }
+
+    private void setSyncedPose(byte pose) {
+        this.entityData.set(DATA_POSE, pose);
     }
 
     public boolean hasHome() {
@@ -352,6 +475,69 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
 
     public BlockPos homePos() {
         return this.hasHome ? this.homePos : null;
+    }
+
+    public boolean hasPlayerHome() {
+        return this.hasPlayerHome;
+    }
+
+    public BlockPos playerHomePos() {
+        return this.hasPlayerHome ? this.playerHomePos : null;
+    }
+
+    public String playerHomeDimension() {
+        return this.playerHomeDimension;
+    }
+
+    public void setPlayerHome(String dimension, BlockPos pos) {
+        if (dimension == null || dimension.isBlank() || pos == null) {
+            return;
+        }
+        this.hasPlayerHome = true;
+        this.playerHomeDimension = dimension;
+        this.playerHomePos = pos.immutable();
+    }
+
+    public BlockPos destinationHome() {
+        if (this.hasPlayerHome) {
+            return this.playerHomePos;
+        }
+        return homePos();
+    }
+
+    public CompanionPouch pouch() {
+        return this.pouch;
+    }
+
+    public int playerStillTicks() {
+        return this.playerStillTicks;
+    }
+
+    public void beginCareApproach(int ticks) {
+        if (this.level().isClientSide || ticks <= 0) {
+            return;
+        }
+        this.careApproachUntil = this.level().getGameTime() + ticks;
+    }
+
+    public boolean isCareApproaching() {
+        return this.level().getGameTime() < this.careApproachUntil;
+    }
+
+    private void tickPlayerStill() {
+        if (!(this.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+            return;
+        }
+        var bound = CompanionTracker.findBoundPlayer(level.getServer());
+        if (bound == null || this.distanceTo(bound) > 12.0D) {
+            this.playerStillTicks = 0;
+            return;
+        }
+        if (bound.getDeltaMovement().horizontalDistanceSqr() > 0.0025D) {
+            this.playerStillTicks = 0;
+        } else {
+            this.playerStillTicks++;
+        }
     }
 
     public boolean canTeleport(long gameTime) {
@@ -435,6 +621,12 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         AnimationController<AiNpcEntity> controller = new AnimationController<>(this, "main", 5, state -> {
+            if (isSittingPose()) {
+                return state.setAndContinue(SIT);
+            }
+            if (isRestingPose()) {
+                return state.setAndContinue(REST);
+            }
             if (state.isMoving()) {
                 return state.setAndContinue(WALK);
             }
@@ -446,6 +638,8 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
         controller.triggerableAnim("hold_hand", RawAnimation.begin().thenPlay("hold_hand"));
         controller.triggerableAnim("touch_face", RawAnimation.begin().thenPlay("touch_face"));
         controller.triggerableAnim("gift_react", RawAnimation.begin().thenPlay("gift_react"));
+        controller.triggerableAnim("mood_care", RawAnimation.begin().thenPlay("mood_care"));
+        controller.triggerableAnim("mood_attached", RawAnimation.begin().thenPlay("mood_attached"));
         controllers.add(controller);
     }
 

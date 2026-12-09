@@ -57,22 +57,46 @@ public final class CompanionMover {
         if (npc == null || npc.isRemoved()) {
             return null;
         }
-        if (!npc.canTeleport(player.level().getGameTime())) {
+        return bringNear(server, npc, player.serverLevel(), player.blockPosition(), player.getYRot());
+    }
+
+    /** Same-world or cross-dimension teleport to a safe block near the target. */
+    @Nullable
+    public static AiNpcEntity bringNear(MinecraftServer server, AiNpcEntity npc,
+                                          ServerLevel destination, BlockPos near, float yaw) {
+        if (npc == null || npc.isRemoved() || destination == null || near == null) {
+            return null;
+        }
+        if (!npc.canTeleport(destination.getGameTime())) {
             return npc;
         }
-        BlockPos spot = findSpot(player.serverLevel(), player.blockPosition());
+        BlockPos spot = findSpot(destination, near);
+        if (spot == null && standable(destination, near)) {
+            spot = near.immutable();
+        }
         if (spot == null) {
-            npc.delayTeleport(player.level().getGameTime(), 20);
-            OllamaNpcMod.LOGGER.info("[OllamaNPC] teleport skipped, no safe block near {}",
-                    player.getName().getString());
+            npc.delayTeleport(destination.getGameTime(), 20);
+            OllamaNpcMod.LOGGER.info("[OllamaNPC] teleport skipped, no safe block near {}", near);
             return npc;
         }
-        AiNpcEntity moved = move(npc, player.serverLevel(), spot, player.getYRot());
+        AiNpcEntity moved = move(npc, destination, spot, yaw);
         if (moved != null) {
-            moved.delayTeleport(player.level().getGameTime(), 20);
+            moved.delayTeleport(destination.getGameTime(), 20);
             CompanionData.get(server).recordLocation(moved);
         }
         return moved;
+    }
+
+    @Nullable
+    public static ServerLevel levelOf(MinecraftServer server, String dimension) {
+        if (dimension == null || dimension.isBlank()) {
+            return null;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(dimension);
+        if (id == null) {
+            return null;
+        }
+        return server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
     @Nullable

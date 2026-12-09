@@ -37,12 +37,35 @@ public final class PlaceLog {
         return true;
     }
 
+    public enum VisitKind {
+        NONE,
+        FIRST,
+        AGAIN
+    }
+
     public boolean noteVisit(String dimension, int x, int y, int z) {
-        if (dimension == null || dimension.isBlank() || knownDimension(dimension)) {
-            return false;
+        return observeVisit(dimension, x, y, z) == VisitKind.FIRST;
+    }
+
+    /** First visit is stored. Returning to a known dimension is AGAIN. */
+    public VisitKind observeVisit(String dimension, int x, int y, int z) {
+        if (dimension == null || dimension.isBlank()) {
+            return VisitKind.NONE;
+        }
+        if (knownDimension(dimension)) {
+            return VisitKind.AGAIN;
         }
         this.places.add(new WorldPlace(WorldPlace.VISIT, dimension, x, y, z));
-        return true;
+        return VisitKind.FIRST;
+    }
+
+    public String labelFor(String dimension) {
+        for (WorldPlace place : this.places) {
+            if (dimension.equals(place.dimension())) {
+                return place.label();
+            }
+        }
+        return "";
     }
 
     public void addLoaded(WorldPlace place) {

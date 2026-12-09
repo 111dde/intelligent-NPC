@@ -1,6 +1,7 @@
 package com.example.ollamanpc.ai;
 
 import com.example.ollamanpc.OllamaNpcMod;
+import com.example.ollamanpc.ai.behavior.AffinityGain;
 import com.example.ollamanpc.ai.memory.RelationFact;
 import com.example.ollamanpc.ai.memory.RelationLedger;
 import com.example.ollamanpc.ai.memory.Sessions;
@@ -49,7 +50,10 @@ public final class NpcBrain {
     private static final String PINK = "§d";
 
     public static void onPlayerMessage(ServerPlayer player, AiNpcEntity npc, String message) {
-        npc.addAffinity(ModConfig.snapshot().affinityPerMessage());
+        AffinityGain.Outcome gain = AffinityGain.apply(
+                npc.roleState(), "chat", npc.level().getGameTime(),
+                ModConfig.snapshot().affinityPerMessage());
+        npc.addAffinity(gain.applied());
         player.sendSystemMessage(Component.literal(
                 GRAY + "[你 -> " + npc.getName().getString() + "] " + WHITE + message));
         if (npc.isThinking() && npc.isEventRequest()) {

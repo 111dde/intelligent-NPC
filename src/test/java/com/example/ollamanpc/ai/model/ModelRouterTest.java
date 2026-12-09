@@ -36,16 +36,21 @@ class ModelRouterTest {
     }
 
     @Test
-    void missingKeyFailsBeforeAnyRequest() {
+    void blankKeyStillRoutesOpenAiCompatible() {
         ProviderSettings settings = settings(ProviderSettings.OPENAI, true, "cloud");
         Route route = ModelRouter.choose(Purpose.DIALOGUE, settings, name -> null);
-        assertEquals(ErrorKind.MISSING_KEY, route.error());
-        assertFalse(route.logLine(Purpose.DIALOGUE, 0L).contains(SECRET));
+        assertTrue(route.ok());
+        assertEquals("", route.apiKey());
+        assertEquals(ProviderSettings.OPENAI, route.providerId());
     }
 
     @Test
-    void disabledCloudIsNotSelected() {
-        ProviderSettings settings = settings(ProviderSettings.OPENAI, false, "cloud");
+    void blankBaseUrlIsNotSelected() {
+        ProviderSettings settings = new ProviderSettings(
+                ProviderSettings.OPENAI, ProviderSettings.OLLAMA, "canned",
+                "http://127.0.0.1:11434", "qwen",
+                "", "cloud-model",
+                true, "OLLAMA_NPC_API_KEY", 20, 120);
         Route route = ModelRouter.choose(Purpose.DIALOGUE, settings, name -> SECRET);
         assertEquals(ErrorKind.CLOUD_DISABLED, route.error());
     }

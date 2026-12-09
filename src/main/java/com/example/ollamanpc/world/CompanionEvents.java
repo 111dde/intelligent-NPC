@@ -5,7 +5,10 @@ import com.example.ollamanpc.ai.NpcBrain;
 import com.example.ollamanpc.ai.RequestBudget;
 import com.example.ollamanpc.ai.behavior.BehaviorSignals;
 import com.example.ollamanpc.ai.behavior.AffinityTiers;
+import com.example.ollamanpc.ai.behavior.CompanionCare;
 import com.example.ollamanpc.ai.behavior.FollowDecision;
+import com.example.ollamanpc.ai.behavior.RelationStage;
+import com.example.ollamanpc.ai.memory.PlaceLog;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import net.minecraft.server.MinecraftServer;
@@ -36,6 +39,7 @@ public final class CompanionEvents {
     private static boolean wasNight;
     private static boolean wasRaining;
     private static boolean sleptThroughNight;
+    private static boolean wasNearForGreet;
 
     @SubscribeEvent
     public static void onPlayerHurt(LivingDamageEvent.Post event) {
@@ -44,8 +48,18 @@ public final class CompanionEvents {
         }
         boolean low = player.getHealth() > 0.0F && player.getHealth() < BehaviorSignals.LOW_HEALTH;
         if (BehaviorSignals.healthDropped(healthWasLow, player.getHealth())) {
-            speak(player, "low-health", BehaviorSignals.LOW_HEALTH_TICKS,
-                    "玩家生命很低。先开口，一句，不超过15字。");
+            AiNpcEntity npc = CompanionMover.load(player.getServer());
+            RelationStage.Id stage = npc == null
+                    ? RelationStage.Id.STRANGER
+                    : RelationStage.of(npc.affinity());
+            if (RelationStage.allowsProactiveCare(stage) && npc != null) {
+                CompanionCare.onProactiveCare(npc);
+                speak(player, "low-health", BehaviorSignals.LOW_HEALTH_TICKS,
+                        "玩家生命很低。主动关心，一句，不超过15字。");
+            } else if (stage != RelationStage.Id.STRANGER) {
+                speak(player, "low-health", BehaviorSignals.LOW_HEALTH_TICKS,
+                        "玩家生命很低。提醒一句，不超过15字。");
+            }
         }
         healthWasLow = low;
     }
@@ -79,14 +93,24 @@ public final class CompanionEvents {
             CompanionMover.bring(server, player);
         }
         if (server != null) {
-            CompanionData.get(server).noteVisit(
-                    player.level().dimension().location().toString(),
+            String dimension = player.level().dimension().location().toString();
+            var visit = CompanionData.get(server).observeVisit(
+                    dimension,
                     player.blockPosition().getX(),
                     player.blockPosition().getY(),
                     player.blockPosition().getZ());
+            if (visit == PlaceLog.VisitKind.AGAIN) {
+                String label = CompanionData.get(server).placeLabel(dimension);
+                speak(player, "revisit", BehaviorSignals.DIMENSION_TICKS,
+                        "你们又来到了" + (label.isBlank() ? "这里" : label) + "。提起上次，一句，不超过15字。");
+            } else {
+                speak(player, "dimension", BehaviorSignals.DIMENSION_TICKS,
+                        "玩家换了维度，你跟了过来。一句，不超过15字。");
+            }
+        } else {
+            speak(player, "dimension", BehaviorSignals.DIMENSION_TICKS,
+                    "玩家换了维度，你跟了过来。一句，不超过15字。");
         }
-        speak(player, "dimension", BehaviorSignals.DIMENSION_TICKS,
-                "玩家换了维度，你跟了过来。一句，不超过15字。");
     }
 
     @SubscribeEvent
@@ -101,6 +125,7 @@ public final class CompanionEvents {
         }
         keepNear(event.getServer());
         watchSky(event.getServer());
+        tickGreeting(event.getServer());
         AiNpcEntity npc = CompanionTracker.findLoaded(event.getServer());
         if (npc != null) {
             onAffinity(npc, npc.affinity());
@@ -123,6 +148,17 @@ public final class CompanionEvents {
         }
     }
 
+    public static void onCombatAlert(AiNpcEntity npc) {
+        if (!ModConfig.snapshot().combatAssist()) {
+            return;
+        }
+        ServerPlayer player = boundPlayer(npc);
+        if (player != null) {
+            speak(player, "combat-alert", BehaviorSignals.NIGHT_TICKS,
+                    "附近有敌对生物。提醒并警戒，一句，不超过15字。不要说自己会动手。");
+        }
+    }
+
     public static void onAffinity(AiNpcEntity npc, float affinity) {
         if (!ModConfig.snapshot().eventsEnabled()) {
             return;
@@ -138,7 +174,43 @@ public final class CompanionEvents {
             return;
         }
         data.claimAffinityTier(affinity);
-        NpcBrain.onWorldEvent(player, npc, "你对玩家的好感跨过了" + peek.tier() + "。一句，不超过15字。");
+        CompanionCare.onTierReached(npc, player, peek.tier());
+        String stage = RelationStage.label(RelationStage.of(affinity));
+        NpcBrain.onWorldEvent(player, npc,
+                "你对玩家的好感跨过了" + peek.tier() + "，关系到了「" + stage
+                        + "」。主动关心一次，一句，不超过15字。");
+    }
+
+    private static void tickGreeting(MinecraftServer server) {
+        ServerPlayer player = boundOnline(server);
+        AiNpcEntity npc = CompanionTracker.findLoaded(server);
+        if (player == null || npc == null || npc.isPanelOpen() || npc.isOrderedSit() || npc.isOrderedWait()) {
+            wasNearForGreet = false;
+            return;
+        }
+        if (!npc.level().dimension().equals(player.level().dimension())) {
+            wasNearForGreet = false;
+            return;
+        }
+        double distance = npc.distanceTo(player);
+        if (distance > 8.0D) {
+            wasNearForGreet = false;
+            return;
+        }
+        boolean near = distance <= 6.0D;
+        RelationStage.Id stage = RelationStage.of(npc.affinity());
+        if (near && !wasNearForGreet
+                && RelationStage.allowsGreeting(stage)
+                && npc.roleState().canGreet(player.level().getGameTime())) {
+            npc.roleState().markGreet(player.level().getGameTime(), RelationStage.greetCooldownTicks(stage));
+            CompanionCare.onGreeting(npc);
+            speak(player, "greet", 0,
+                    "玩家刚走近你。按「" + RelationStage.label(stage)
+                            + "」关系简短打招呼，一句，不超过15字。");
+        }
+        if (near) {
+            wasNearForGreet = true;
+        }
     }
 
     private static void keepNear(MinecraftServer server) {
@@ -151,7 +223,7 @@ public final class CompanionEvents {
         if (player == null || npc == null || npc.affinity() < config.followMinAffinity()) {
             return;
         }
-        if (npc.isPanelOpen() || npc.isOrderedWait()) {
+        if (npc.isPanelOpen() || npc.isOrderedWait() || npc.isOrderedSit() || npc.isOrderedGoHome()) {
             return;
         }
         boolean sameDimension = npc.level().dimension().equals(player.level().dimension());

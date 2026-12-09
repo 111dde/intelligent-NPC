@@ -9,7 +9,9 @@ import com.example.ollamanpc.network.MemoryViewPayload;
 import com.example.ollamanpc.network.NpcDialoguePayload;
 import com.example.ollamanpc.network.NpcReplyPayload;
 import com.example.ollamanpc.network.OpenDialoguePayload;
+import com.example.ollamanpc.network.PersonaCatalogPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -63,6 +65,22 @@ public final class DialogueClient {
         if (activeScreen != null && activeScreen.npcId() == payload.entityId()) {
             activeScreen.appendNpcLine(payload.text());
         }
+    }
+
+    static void openPersonaSelect(PersonaCatalogPayload payload) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null
+                || !(minecraft.level.getEntity(payload.entityId()) instanceof AiNpcEntity npc)) {
+            return;
+        }
+        Screen current = minecraft.screen;
+        if (current instanceof PersonaSelectScreen select && select.npcId() == payload.entityId()) {
+            select.applyCatalog(payload.activeId(), payload.catalog());
+            return;
+        }
+        // Prefer the dialogue panel as parent so edit/select close back into the companion panel.
+        Screen parent = activeScreen != null ? activeScreen : current;
+        minecraft.setScreen(new PersonaSelectScreen(npc, parent, payload.activeId(), payload.catalog()));
     }
 
     static void onScreenClosed() {

@@ -1,5 +1,6 @@
 package com.example.ollamanpc.ai.prompt;
 
+import com.example.ollamanpc.ai.behavior.RelationStage;
 import com.example.ollamanpc.ai.memory.Episode;
 import com.example.ollamanpc.ai.memory.WorldSnapshot;
 
@@ -39,17 +40,15 @@ public final class PromptAssembler {
     }
 
     static String affinityHint(float affinity) {
-        String tone;
-        if (affinity < 25.0F) {
-            tone = "你几乎不想理他，回答要极短、敷衍、带明显的距离感。";
-        } else if (affinity < 50.0F) {
-            tone = "你对他还有些防备，语气偏冷，不会主动多说。";
-        } else if (affinity < 75.0F) {
-            tone = "你已经有些在意他，但嘴上不肯承认。";
-        } else {
-            tone = "你已经离不开他了，会不自觉地流露依恋，然后立刻用冷淡掩饰过去。";
-        }
-        return "当前对玩家的好感度：" + Math.round(affinity) + "/100。" + tone;
+        RelationStage.Id stage = RelationStage.of(affinity);
+        String tone = switch (stage) {
+            case STRANGER -> "你几乎不想理他，回答要极短、敷衍、带明显的距离感。";
+            case FAMILIAR -> "你对他还有些防备，语气偏冷，不会主动多说。";
+            case CLOSE -> "你已经有些在意他，但嘴上不肯承认。";
+            case TRUSTED -> "你已经离不开他了，会不自觉地流露依恋，然后立刻用冷淡掩饰过去。";
+        };
+        return "当前对玩家的好感度：" + Math.round(affinity) + "/100，关系阶段「"
+                + RelationStage.label(stage) + "」。" + tone;
     }
 
     static String moodHint(Mood mood) {

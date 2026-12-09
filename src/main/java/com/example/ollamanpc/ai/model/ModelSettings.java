@@ -2,6 +2,8 @@ package com.example.ollamanpc.ai.model;
 
 import com.example.ollamanpc.config.ModelConfig;
 import com.example.ollamanpc.config.ModConfig;
+import com.example.ollamanpc.config.PlayerModelFiles;
+import com.example.ollamanpc.config.PlayerModelOverlay;
 
 /** Merges the installation model file with the legacy per-world [ollama] block. */
 public final class ModelSettings {
@@ -9,11 +11,12 @@ public final class ModelSettings {
     public static ProviderSettings current() {
         ModConfig.Snapshot legacy = ModConfig.snapshot();
         ModelConfig.Snapshot model = ModelConfig.snapshot();
-        return merge(legacy.baseUrl(), legacy.model(), legacy.timeoutSeconds(),
+        ProviderSettings merged = merge(legacy.baseUrl(), legacy.model(), legacy.timeoutSeconds(),
                 new InstalledModel(model.dialogue(), model.summarize(), model.fallback(),
                         model.ollamaBaseUrl(), model.ollamaModel(),
                         model.cloudEnabled(), model.cloudBaseUrl(), model.cloudModel(),
                         model.apiKeyEnv(), model.timeoutSeconds(), model.coldStartSeconds()));
+        return PlayerModelOverlay.apply(merged, PlayerModelFiles.current());
     }
 
     /**

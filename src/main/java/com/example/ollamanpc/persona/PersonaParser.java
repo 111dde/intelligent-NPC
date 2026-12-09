@@ -46,6 +46,35 @@ public final class PersonaParser {
                 stringList(obj, "dislikedItems"));
     }
 
+    /** Round-trip companion to {@link #parse(String)}. Used by in-game create/edit. */
+    public static String toJson(Persona persona) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("id", persona.id());
+        obj.addProperty("displayName", persona.displayName());
+        obj.addProperty("prompt", persona.prompt());
+        obj.addProperty("maxChars", persona.maxChars());
+        obj.addProperty("voiceId", persona.voiceId());
+        JsonArray canned = new JsonArray();
+        for (Persona.CannedLine line : persona.canned()) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("mood", line.mood());
+            entry.addProperty("line", line.line());
+            canned.add(entry);
+        }
+        obj.add("canned", canned);
+        obj.add("likedItems", stringArray(persona.likedItems()));
+        obj.add("dislikedItems", stringArray(persona.dislikedItems()));
+        return obj.toString();
+    }
+
+    private static JsonArray stringArray(List<String> values) {
+        JsonArray array = new JsonArray();
+        for (String value : values) {
+            array.add(value);
+        }
+        return array;
+    }
+
     private static String text(JsonObject obj, String key) {
         if (!obj.has(key) || obj.get(key).isJsonNull()) {
             return "";

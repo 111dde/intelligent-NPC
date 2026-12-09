@@ -1,9 +1,12 @@
 package com.example.ollamanpc.entity.ai;
 
 import com.example.ollamanpc.ai.behavior.FollowDecision;
+import com.example.ollamanpc.ai.behavior.IdleBehavior;
+import com.example.ollamanpc.ai.behavior.RelationStage;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.world.CompanionData;
+import com.example.ollamanpc.world.CompanionEvents;
 import com.example.ollamanpc.world.CompanionMover;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -22,15 +25,17 @@ import java.util.List;
  * Goal order is stable. A smaller number runs first and blocks later goals
  * that share a flag.
  * <p>
- * 0 Float — already registered. In water.
- * 1 Flee — health is low, or she is in lava. Leave the dangerous block.
- * 2 Wait — dialogue panel, bound player sneaking, or /ollamanpc wait.
- *   Holds MOVE and LOOK, so Follow cannot run while the panel is open.
- * 3 Follow — path at 2–4 blocks; teleport when far, stuck, unloaded, or across dimensions.
- * 4 Look at a nearby hostile. Does not attack.
- * 5 Look at the player.
- * 6 Random look.
- * 7 Return home — only while follow is turned off.
+ * 0 Float — already registered.
+ * 1 Flee — lava or low health.
+ * 2 Wait — panel, sneak, or ordered wait.
+ * 3 Combat assist — look and back away. No attack.
+ * 4 Follow — path / teleport.
+ * 5 Sit — ordered. Interrupted by follow when sit is cleared.
+ * 6 Rest — night and safe.
+ * 7 Wander — player standing still nearby.
+ * 8 Look at threat when assist is off.
+ * 9 Look at player / 10 random look — registered on the entity.
+ * 11 Return home — ordered go-home, or spawn home while follow is off.
  */
 public final class CompanionGoals {
 
@@ -42,8 +47,24 @@ public final class CompanionGoals {
         return new WaitGoal(npc);
     }
 
+    public static Goal combatAssist(AiNpcEntity npc) {
+        return new CombatAssistGoal(npc);
+    }
+
     public static Goal follow(AiNpcEntity npc) {
         return new FollowGoal(npc);
+    }
+
+    public static Goal sit(AiNpcEntity npc) {
+        return new SitGoal(npc);
+    }
+
+    public static Goal rest(AiNpcEntity npc) {
+        return new RestGoal(npc);
+    }
+
+    public static Goal wander(AiNpcEntity npc) {
+        return new WanderGoal(npc);
     }
 
     public static Goal lookAtThreat(AiNpcEntity npc) {
@@ -70,6 +91,39 @@ public final class CompanionGoals {
         return serverPlayer;
     }
 
+    private static boolean fleeing(AiNpcEntity npc) {
+        ModConfig.Snapshot config = ModConfig.snapshot();
+        return npc.isInLava() || npc.getHealth() <= config.fleeBelowHealth();
+    }
+
+    private static boolean dailyBlocked(AiNpcEntity npc) {
+        return IdleBehavior.dailyBlocked(
+                npc.isPanelOpen(),
+                npc.isOrderedWait(),
+                npc.isOrderedSit(),
+                npc.isOrderedGoHome(),
+                fleeing(npc));
+    }
+
+    @Nullable
+    private static Monster nearestMonster(AiNpcEntity npc, double range) {
+        List<Monster> monsters = npc.level().getEntitiesOfClass(
+                Monster.class, npc.getBoundingBox().inflate(range));
+        Monster nearest = null;
+        double best = Double.MAX_VALUE;
+        for (Monster monster : monsters) {
+            if (!monster.isAlive()) {
+                continue;
+            }
+            double distance = monster.distanceToSqr(npc);
+            if (distance < best) {
+                best = distance;
+                nearest = monster;
+            }
+        }
+        return nearest;
+    }
+
     private static final class FleeGoal extends Goal {
         private final AiNpcEntity npc;
 
@@ -80,13 +134,12 @@ public final class CompanionGoals {
 
         @Override
         public boolean canUse() {
-            ModConfig.Snapshot config = ModConfig.snapshot();
-            return this.npc.isInLava() || this.npc.getHealth() <= config.fleeBelowHealth();
+            return fleeing(this.npc);
         }
 
         @Override
         public void tick() {
-            Monster threat = nearestThreat();
+            Monster threat = nearestMonster(this.npc, 8.0D);
             if (threat != null) {
                 Vec3 away = this.npc.position().subtract(threat.position()).normalize().scale(6.0D);
                 this.npc.getNavigation().moveTo(
@@ -102,22 +155,6 @@ public final class CompanionGoals {
             } else {
                 this.npc.getNavigation().stop();
             }
-        }
-
-        @Nullable
-        private Monster nearestThreat() {
-            List<Monster> monsters = this.npc.level().getEntitiesOfClass(
-                    Monster.class, this.npc.getBoundingBox().inflate(8.0D));
-            Monster nearest = null;
-            double best = Double.MAX_VALUE;
-            for (Monster monster : monsters) {
-                double distance = monster.distanceToSqr(this.npc);
-                if (distance < best) {
-                    best = distance;
-                    nearest = monster;
-                }
-            }
-            return nearest;
         }
     }
 
@@ -154,6 +191,60 @@ public final class CompanionGoals {
             }
             ServerPlayer player = boundPlayer(this.npc);
             return player != null && player.isCrouching() && this.npc.distanceTo(player) <= 8.0D;
+        }
+    }
+
+    private static final class CombatAssistGoal extends Goal {
+        private final AiNpcEntity npc;
+        @Nullable
+        private Monster threat;
+
+        private CombatAssistGoal(AiNpcEntity npc) {
+            this.npc = npc;
+            this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (!ModConfig.snapshot().combatAssist() || fleeing(this.npc)) {
+                return false;
+            }
+            if (this.npc.isPanelOpen() || this.npc.isOrderedWait() || this.npc.isOrderedSit()) {
+                return false;
+            }
+            this.threat = nearestMonster(this.npc, 10.0D);
+            return this.threat != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return ModConfig.snapshot().combatAssist()
+                    && this.threat != null
+                    && this.threat.isAlive()
+                    && this.npc.distanceTo(this.threat) <= 12.0D
+                    && !this.npc.isPanelOpen()
+                    && !this.npc.isOrderedWait()
+                    && !this.npc.isOrderedSit();
+        }
+
+        @Override
+        public void start() {
+            CompanionEvents.onCombatAlert(this.npc);
+        }
+
+        @Override
+        public void tick() {
+            if (this.threat == null) {
+                return;
+            }
+            this.npc.getLookControl().setLookAt(this.threat, 30.0F, 30.0F);
+            if (this.npc.distanceTo(this.threat) < 6.0D) {
+                Vec3 away = this.npc.position().subtract(this.threat.position()).normalize().scale(4.0D);
+                this.npc.getNavigation().moveTo(
+                        this.npc.getX() + away.x, this.npc.getY(), this.npc.getZ() + away.z, 1.05D);
+            } else {
+                this.npc.getNavigation().stop();
+            }
         }
     }
 
@@ -206,23 +297,34 @@ public final class CompanionGoals {
                 this.stuckTicks = 0;
                 return;
             }
+            RelationStage.Id stage = RelationStage.of(this.npc.affinity());
+            double standoff = this.npc.isCareApproaching()
+                    ? 1.5D
+                    : RelationStage.followStop(stage);
             Vec3 away = this.npc.position().subtract(player.position());
             if (away.lengthSqr() < 0.01D) {
-                away = new Vec3(3.0D, 0.0D, 0.0D);
+                away = new Vec3(standoff, 0.0D, 0.0D);
             } else {
-                away = away.normalize().scale(3.0D);
+                away = away.normalize().scale(standoff);
             }
             this.npc.getNavigation().moveTo(
                     player.getX() + away.x, player.getY(), player.getZ() + away.z, 1.1D);
         }
 
         private FollowDecision.Action action() {
+            if (this.npc.isOrderedSit() || this.npc.isOrderedGoHome() || this.npc.isOrderedWait()
+                    || this.npc.isPanelOpen()) {
+                return FollowDecision.Action.NONE;
+            }
             ServerPlayer player = boundPlayer(this.npc);
             if (player == null) {
                 return FollowDecision.Action.NONE;
             }
             ModConfig.Snapshot config = ModConfig.snapshot();
             boolean sameDimension = this.npc.level().dimension().equals(player.level().dimension());
+            RelationStage.Id stage = RelationStage.of(this.npc.affinity());
+            double start = this.npc.isCareApproaching() ? 2.0D : RelationStage.followStart(stage);
+            double stop = this.npc.isCareApproaching() ? 1.5D : RelationStage.followStop(stage);
             return FollowDecision.choose(
                     config.followEnabled(),
                     false,
@@ -233,7 +335,131 @@ public final class CompanionGoals {
                     true,
                     this.stuckTicks,
                     config.followTeleportBlocks(),
-                    this.running);
+                    this.running,
+                    start,
+                    stop);
+        }
+    }
+
+    private static final class SitGoal extends Goal {
+        private final AiNpcEntity npc;
+
+        private SitGoal(AiNpcEntity npc) {
+            this.npc = npc;
+            this.setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return this.npc.isOrderedSit() && !this.npc.isPanelOpen() && !fleeing(this.npc);
+        }
+
+        @Override
+        public void start() {
+            this.npc.setResting(false);
+            this.npc.getNavigation().stop();
+        }
+
+        @Override
+        public void tick() {
+            this.npc.getNavigation().stop();
+        }
+    }
+
+    private static final class RestGoal extends Goal {
+        private final AiNpcEntity npc;
+
+        private RestGoal(AiNpcEntity npc) {
+            this.npc = npc;
+            this.setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (dailyBlocked(this.npc)) {
+                return false;
+            }
+            if (ModConfig.snapshot().followEnabled()) {
+                ServerPlayer player = boundPlayer(this.npc);
+                if (player == null
+                        || this.npc.distanceTo(player) > IdleBehavior.PLAYER_NEAR
+                        || this.npc.playerStillTicks() < IdleBehavior.STILL_SECONDS * 20) {
+                    return false;
+                }
+            }
+            boolean day = this.npc.level().isDay();
+            boolean sheltered = !this.npc.level().canSeeSky(this.npc.blockPosition());
+            int hostiles = this.npc.level().getEntitiesOfClass(
+                    Monster.class, this.npc.getBoundingBox().inflate(12.0D)).size();
+            return IdleBehavior.canRest(false, day, sheltered, hostiles);
+        }
+
+        @Override
+        public void start() {
+            this.npc.setResting(true);
+            this.npc.getNavigation().stop();
+        }
+
+        @Override
+        public void stop() {
+            this.npc.setResting(false);
+        }
+
+        @Override
+        public void tick() {
+            this.npc.getNavigation().stop();
+        }
+    }
+
+    private static final class WanderGoal extends Goal {
+        private final AiNpcEntity npc;
+        private int cooldown;
+
+        private WanderGoal(AiNpcEntity npc) {
+            this.npc = npc;
+            this.setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (this.cooldown > 0) {
+                this.cooldown--;
+                return false;
+            }
+            if (dailyBlocked(this.npc)) {
+                return false;
+            }
+            ServerPlayer player = boundPlayer(this.npc);
+            if (player == null) {
+                return false;
+            }
+            return IdleBehavior.canWander(
+                    false,
+                    ModConfig.snapshot().followEnabled(),
+                    this.npc.distanceTo(player),
+                    player.getDeltaMovement().horizontalDistance(),
+                    this.npc.playerStillTicks());
+        }
+
+        @Override
+        public void start() {
+            ServerPlayer player = boundPlayer(this.npc);
+            if (player == null) {
+                return;
+            }
+            double angle = this.npc.getRandom().nextDouble() * Math.PI * 2.0D;
+            double radius = 2.0D + this.npc.getRandom().nextDouble() * (IdleBehavior.WANDER_RADIUS - 2.0D);
+            this.npc.getNavigation().moveTo(
+                    player.getX() + Math.cos(angle) * radius,
+                    player.getY(),
+                    player.getZ() + Math.sin(angle) * radius,
+                    0.85D);
+            this.cooldown = 40 + this.npc.getRandom().nextInt(40);
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.npc.getNavigation().isInProgress();
         }
     }
 
@@ -249,7 +475,10 @@ public final class CompanionGoals {
 
         @Override
         public boolean canUse() {
-            this.threat = nearest();
+            if (ModConfig.snapshot().combatAssist()) {
+                return false;
+            }
+            this.threat = nearestMonster(this.npc, 8.0D);
             return this.threat != null;
         }
 
@@ -264,13 +493,6 @@ public final class CompanionGoals {
                 this.npc.getLookControl().setLookAt(this.threat, 30.0F, 30.0F);
             }
         }
-
-        @Nullable
-        private Monster nearest() {
-            List<Monster> monsters = this.npc.level().getEntitiesOfClass(
-                    Monster.class, this.npc.getBoundingBox().inflate(8.0D));
-            return monsters.isEmpty() ? null : monsters.get(0);
-        }
     }
 
     private static final class ReturnHomeGoal extends Goal {
@@ -283,19 +505,65 @@ public final class CompanionGoals {
 
         @Override
         public boolean canUse() {
-            if (ModConfig.snapshot().followEnabled() || !this.npc.hasHome()) {
+            BlockPos home = target();
+            if (home == null) {
                 return false;
             }
-            BlockPos home = this.npc.homePos();
-            return home != null && this.npc.distanceToSqr(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) > 24.0D * 24.0D;
+            if (this.npc.isOrderedGoHome()) {
+                return true;
+            }
+            if (ModConfig.snapshot().followEnabled() || this.npc.isOrderedSit() || this.npc.isOrderedWait()) {
+                return false;
+            }
+            return this.npc.distanceToSqr(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) > 24.0D * 24.0D;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            BlockPos home = target();
+            if (home == null) {
+                return false;
+            }
+            if (this.npc.isOrderedGoHome()) {
+                return this.npc.distanceToSqr(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) > 2.25D;
+            }
+            return canUse();
         }
 
         @Override
         public void tick() {
-            BlockPos home = this.npc.homePos();
-            if (home != null) {
-                this.npc.getNavigation().moveTo(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D, 0.7D);
+            BlockPos home = target();
+            if (home == null) {
+                return;
             }
+            String homeDim = this.npc.hasPlayerHome() ? this.npc.playerHomeDimension() : "";
+            String here = this.npc.level().dimension().location().toString();
+            if (!homeDim.isBlank() && !homeDim.equals(here)) {
+                if (!(this.npc.level() instanceof ServerLevel level)) {
+                    return;
+                }
+                ServerLevel destination = CompanionMover.levelOf(level.getServer(), homeDim);
+                if (destination == null) {
+                    this.npc.setOrderedGoHome(false);
+                    return;
+                }
+                CompanionMover.bringNear(level.getServer(), this.npc, destination, home, this.npc.getYRot());
+                return;
+            }
+            this.npc.getNavigation().moveTo(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D, 0.85D);
+            if (this.npc.isOrderedGoHome()
+                    && this.npc.distanceToSqr(home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) <= 2.25D) {
+                this.npc.setOrderedGoHome(false);
+                this.npc.getNavigation().stop();
+            }
+        }
+
+        @Nullable
+        private BlockPos target() {
+            if (this.npc.isOrderedGoHome() || this.npc.hasPlayerHome()) {
+                return this.npc.destinationHome();
+            }
+            return this.npc.homePos();
         }
     }
 
