@@ -12,6 +12,7 @@ class CannedLinesTest {
 
     @Test
     void moodPicksTheMatchingBuiltinLine() {
+        assertEquals("……别凑过来。", CannedLines.pick(List.of(), "aevira", "cold", 0));
         assertEquals("……别凑过来。", CannedLines.pick(List.of(), "frasnow", "cold", 0));
         assertEquals("你去了好久，我好怕。", CannedLines.pick(List.of(), "yukino", "uneasy", 0));
     }
@@ -19,13 +20,13 @@ class CannedLinesTest {
     @Test
     void customLinesReplaceTheBuiltinSet() {
         List<Persona.CannedLine> custom = List.of(new Persona.CannedLine("calm", "自定义。"));
-        assertEquals("自定义。", CannedLines.pick(custom, "frasnow", "calm", 3));
+        assertEquals("自定义。", CannedLines.pick(custom, "aevira", "calm", 3));
     }
 
     @Test
     void anEmptyPoolBecomesThePlaceholder() {
         List<Persona.CannedLine> blank = List.of(new Persona.CannedLine("calm", "  "));
-        assertEquals(CannedLines.PLACEHOLDER, CannedLines.pick(blank, "frasnow", "calm", 0));
-        assertFalse(CannedLines.pick(List.of(), "frasnow", "cold", 0).isBlank());
+        assertEquals(CannedLines.PLACEHOLDER, CannedLines.pick(blank, "aevira", "calm", 0));
+        assertFalse(CannedLines.pick(List.of(), "aevira", "cold", 0).isBlank());
     }
 }

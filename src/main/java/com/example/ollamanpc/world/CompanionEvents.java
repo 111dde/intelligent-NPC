@@ -8,7 +8,9 @@ import com.example.ollamanpc.ai.behavior.AffinityTiers;
 import com.example.ollamanpc.ai.behavior.CompanionCare;
 import com.example.ollamanpc.ai.behavior.FollowDecision;
 import com.example.ollamanpc.ai.behavior.RelationStage;
+import com.example.ollamanpc.ai.memory.FactExtractor;
 import com.example.ollamanpc.ai.memory.PlaceLog;
+import com.example.ollamanpc.ai.memory.RelationFact;
 import com.example.ollamanpc.config.ModConfig;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import net.minecraft.server.MinecraftServer;
@@ -101,6 +103,16 @@ public final class CompanionEvents {
                     player.blockPosition().getZ());
             if (visit == PlaceLog.VisitKind.AGAIN) {
                 String label = CompanionData.get(server).placeLabel(dimension);
+                AiNpcEntity npc = CompanionTracker.findLoaded(server);
+                if (npc != null) {
+                    ModConfig.Snapshot config = ModConfig.snapshot();
+                    var episode = FactExtractor.fromPlaceRevisit(
+                            label, npc.level().getGameTime(), player.getUUID().toString());
+                    npc.roleState().addEpisode(episode, config.memoryMaxEpisodes());
+                    npc.roleState().addRelationFact(RelationFact.confirmed(
+                            episode.createdTick(), RelationFact.SOURCE_RULE,
+                            episode.text(), player.getUUID().toString()));
+                }
                 speak(player, "revisit", BehaviorSignals.DIMENSION_TICKS,
                         "你们又来到了" + (label.isBlank() ? "这里" : label) + "。提起上次，一句，不超过15字。");
             } else {

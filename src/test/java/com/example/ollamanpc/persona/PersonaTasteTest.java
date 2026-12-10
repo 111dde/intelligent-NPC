@@ -12,35 +12,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PersonaTasteTest {
 
     @Test
-    void frasnowAndYukinoDisagreeOnCakeAndPoppy() {
-        Persona frasnow = PersonaRegistry.get("frasnow");
+    void aeviraAndYukinoDisagreeOnCakeAndPoppy() {
+        Persona aevira = PersonaRegistry.get("aevira");
         Persona yukino = PersonaRegistry.get("yukino");
 
+        assertEquals("艾薇拉", aevira.displayName());
+        assertEquals(PersonaRegistry.DEFAULT_ID, PersonaRegistry.canonicalize("frasnow"));
+        assertEquals(aevira, PersonaRegistry.get("frasnow"));
+
         assertEquals(PersonaTaste.Kind.DISLIKED,
-                PersonaTaste.of(frasnow, "minecraft:cake", false, false));
+                PersonaTaste.of(aevira, "minecraft:cake", false, false));
         assertEquals(PersonaTaste.Kind.LIKED,
                 PersonaTaste.of(yukino, "minecraft:cake", false, false));
 
         assertEquals(PersonaTaste.Kind.LIKED,
-                PersonaTaste.of(frasnow, "minecraft:poppy", true, false));
+                PersonaTaste.of(aevira, "minecraft:poppy", true, false));
         assertEquals(PersonaTaste.Kind.NEUTRAL,
                 PersonaTaste.of(yukino, "minecraft:poppy", true, false));
 
         assertEquals(PersonaTaste.Kind.DISLIKED,
                 PersonaTaste.of(yukino, "minecraft:diamond", false, false));
         assertEquals(PersonaTaste.Kind.NEUTRAL,
-                PersonaTaste.of(frasnow, "minecraft:diamond", false, false));
+                PersonaTaste.of(aevira, "minecraft:diamond", false, false));
     }
 
     @Test
     void touchLinesAndScalesDiffer() {
         assertNotEquals(
-                PersonaReactions.touchEvent("frasnow", "pat_head"),
+                PersonaReactions.touchEvent("aevira", "pat_head"),
                 PersonaReactions.touchEvent("yukino", "pat_head"));
         assertTrue(PersonaReactions.touchScale("yukino", "hold_hand")
-                > PersonaReactions.touchScale("frasnow", "hold_hand"));
+                > PersonaReactions.touchScale("aevira", "hold_hand"));
         assertTrue(PersonaReactions.giftEvent("yukino", "蛋糕", false).contains("高兴"));
-        assertTrue(PersonaReactions.giftEvent("frasnow", "花", false).contains("嘴上不说好"));
+        assertTrue(PersonaReactions.giftEvent("aevira", "花", false).contains("嘴上不说好"));
     }
 
     @Test
@@ -54,7 +58,7 @@ class PersonaTasteTest {
 
     @Test
     void modelCannotInventLikedItemsOnPersonaRecord() {
-        Persona original = PersonaRegistry.get("frasnow");
+        Persona original = PersonaRegistry.get("aevira");
         List<String> liked = original.likedItems();
         assertFalse(liked.isEmpty());
         try {

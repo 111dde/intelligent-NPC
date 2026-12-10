@@ -79,8 +79,7 @@ public final class CompanionTracker {
         if (server == null) {
             return false;
         }
-        UUID bound = CompanionData.get(server).boundPlayerUuid();
-        return bound == null || bound.equals(player.getUUID());
+        return BoundPlayerGate.mayWrite(player.getUUID(), CompanionData.get(server).boundPlayerUuid());
     }
 
     @Nullable

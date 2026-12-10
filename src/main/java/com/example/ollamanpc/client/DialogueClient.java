@@ -4,12 +4,14 @@ import com.example.ollamanpc.OllamaNpcMod;
 import com.example.ollamanpc.ai.ChatTurn;
 import com.example.ollamanpc.ai.Conversation;
 import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.network.ChatToNpcPayload;
 import com.example.ollamanpc.network.CloseDialoguePayload;
 import com.example.ollamanpc.network.MemoryViewPayload;
 import com.example.ollamanpc.network.NpcDialoguePayload;
 import com.example.ollamanpc.network.NpcReplyPayload;
 import com.example.ollamanpc.network.OpenDialoguePayload;
 import com.example.ollamanpc.network.PersonaCatalogPayload;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
@@ -65,6 +67,28 @@ public final class DialogueClient {
         if (activeScreen != null && activeScreen.npcId() == payload.entityId()) {
             activeScreen.appendNpcLine(payload.text());
         }
+    }
+
+    /** Shared text send path for typed chat and ASR. */
+    public static void sendPlayerText(int entityId, String message) {
+        String text = message == null ? "" : message.strip();
+        if (text.isEmpty()) {
+            return;
+        }
+        if (activeScreen != null && activeScreen.npcId() == entityId) {
+            activeScreen.appendUserLine(text);
+        } else {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.player != null) {
+                minecraft.player.displayClientMessage(
+                        Component.literal("§7[You -> NPC] §f" + text), false);
+            }
+        }
+        PacketDistributor.sendToServer(new ChatToNpcPayload(entityId, text));
+    }
+
+    public static Integer activeNpcId() {
+        return activeScreen == null ? null : activeScreen.npcId();
     }
 
     static void openPersonaSelect(PersonaCatalogPayload payload) {

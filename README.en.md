@@ -1,71 +1,75 @@
 # NexusMind
 
-A **local-LLM companion** for Minecraft: powered by [Ollama](https://ollama.com) on the machine that runs the game, not a cloud roleplay bot with a skin on top.
+An **LLM companion** for Minecraft. Dialogue uses a **protocol-first** endpoint (OpenAI-compatible by default; local Ollama `/v1` or other gateways also work). **Ollama is not required.** Persona is injected by the mod — not locked to one vendor.
 
-She remembers recent conversation, and affinity is written into the prompt so it changes how she speaks. Version `0.1.0` is a playable chat-companion prototype — one companion per world, she looks at you, talks, and reacts to gifts and touch, but she will not follow on her own or act when you are silent. Longer-term memory, model routing, autonomous behavior, and voice are described in the [development plan](docs/Plan.md) (Chinese).
+She remembers important moments, affinity changes behavior, and she follows you. Dev jar version is still `0.1.0`. One companion per world (**Aevira** by default). Optional TTS/ASR (off by default).
+
+| Doc | Purpose |
+| --- | --- |
+| [Install & config](docs/INSTALL.en.md) | What to install and configure |
+| [Handbook (ZH)](docs/HANDBOOK.md) | Short play notes |
+| [Third-party](docs/THIRD_PARTY.md) | License notices |
+| [CHANGELOG](CHANGELOG.md) | Changes |
+| [Stability checklist](docs/STABLE_CHECKLIST.md) | 0.8.2 manual / regression matrix |
+| [Plan](docs/Plan.md) | Roadmap (Chinese) |
+| [中文 README](README.md) | Chinese overview |
+
+## First-release matrix (locked in 0.8.1)
 
 | Item | Version |
 | --- | --- |
 | Mod ID | `ollamanpc` |
-| Mod version | 0.1.0 |
-| Minecraft | 1.21.1 |
-| NeoForge | 21.1.259 |
-| Java | 21 |
-| GeckoLib | 4.9.3 (NeoForge 1.21.1) |
-| License | MIT |
+| Mod version (dev) | 0.1.0 |
+| Minecraft | **1.21.1** |
+| NeoForge | **21.1.x** (verified 21.1.259) |
+| Java | **21** |
+| GeckoLib | **4.9.x** (build 4.9.3) |
+| License | MIT ([LICENSE](LICENSE)) |
+| Authors | Yonder |
 
-Each world has only one companion. The default character is **Frasnow** (弗拉斯诺). **Yukino** (雪乃) is also registered in the code, but the current version has no in-game switch; newly spawned companions are always Frasnow.
+Each world has one companion. Default persona is **Aevira**; **Yukino** is also built in. Custom personas go under `config/ollamanpc/personas/{id}.json`.
+
+**Multiplayer:** single-player first. LAN/dedicated can run; only the bound player may change memory/persona. See [INSTALL.en.md](docs/INSTALL.en.md).
 
 ## What This Version Can Do
 
-- **She is there when you load the world:** spawned near Overworld spawn by default, never despawns from distance, health never drops below 1.
+- **She is there when you load the world:** spawned near Overworld spawn by default, never despawns from distance, health never drops below 1. A tip explains how to talk when you join.
 - **Two ways to talk:** right-click opens a dialogue panel that does not pause the game; with the crosshair on her and close enough, vanilla chat is sent only to her.
-- **Persona-driven short replies:** the server calls Ollama asynchronously; `...` appears above her head while thinking; a successful line shows in the bubble and the panel.
-- **Affinity changes attitude:** talking, gifts, touch, and standing nearby move a 0–100 value that goes into the prompt, not only the UI.
-- **Scene-aware interaction:** pat / hold hands / caress face grant different affinity in combat, a village, indoors, or outdoors; she actually holds the item you give her.
+- **Persona-driven short replies:** the server requests the configured model endpoint asynchronously; `...` appears above her head while thinking; success syncs bubble + panel. On failure she uses persona canned lines and the chat bar shows why.
+- **Affinity and relation stages:** talk, gifts, touch, and standing nearby move 0–100 affinity. Stranger / Acquaintance / Close / Trusted change distance, greetings, and care. The same action within ~30s does not keep stacking. Crossing 25 / 50 / 75 triggers a care beat with a visible animation.
+- **Important memory:** gifts and a few explicit phrases leave records. The panel **Memory** view shows them. They survive reloads and go into the prompt. Model-only lines are not stored as facts.
+- **Follow and daily behavior:** she follows the bound player by default; teleports when far or after a dimension change. The panel can follow, stay, sit, recall, set home, go home, or resume. Idle wander and safe night rest can be interrupted by follow/stay/recall. Sneaking near her can stop her.
+- **Alert:** warns and flees when hostiles are nearby; does not attack. Toggle with `combatAssist`.
+- **Own inventory:** gifts go into her pouch; the panel can return everything at once.
+- **World reactions:** low health, nightfall, rain, dimension changes, and revisiting shared places may trigger a short line. These share the dialogue lock with player speech (player wins).
+- **Scene-aware interaction:** pat / hold hands / caress face grant different affinity in combat, village, indoors, or outdoors; she holds the item you give her.
+- **Personas selectable and creatable:** default Aevira; switch to Yukino or a custom persona. Likes, dislikes, and reactions differ. Chat cannot rewrite persona fields.
+- **Optional voice (off by default):** enable TTS/ASR in model settings; hold **V** (rebindable) to talk; replies can show text and play speech. Configure your own endpoints (Key can be shared with chat). Whether audio leaves this machine depends on the endpoint you set.
 
 ## What This Version Does Not Do Yet
 
-These items are on the roadmap. Do not treat them as shipped in `0.1.0`:
-
-| Direction | 0.1.0 |
+| Direction | Now |
 | --- | --- |
-| Long-term memory / structured role state | Sliding window of recent turns only |
-| Cloud or other model providers | Local Ollama only |
-| Speech recognition and TTS | None |
-| Follow, unsolicited lines, combat events | None (she will not follow you) |
-| Spoken fallback when the model fails | "(speechless)" on failure |
-| Several NPCs talking to each other | One companion per world |
-| Offline persona evaluation | None |
-
-Plan and acceptance criteria: **[docs/Plan.md](docs/Plan.md)**.
+| Several NPCs / one companion per player | One companion per world; single-player first |
+| Final store assets | 0.8.4 |
+| Fully portable Gradle paths | 0.8.4 |
 
 ## What You Need
 
-1. Install [Ollama](https://ollama.com) and keep it running on the machine where you play. For single-player, the integrated server also runs on the same machine, so local is enough.
-2. Pull a chat model whose name exactly matches `model` in the configuration. The default is `qwen2.5_7B:latest`:
+**To play:** NeoForge 1.21.1 + GeckoLib 4.9.x + this mod. See [docs/INSTALL.en.md](docs/INSTALL.en.md).
 
-   ```powershell
-   ollama list
-   ```
+**For LLM dialogue (optional):** an OpenAI-compatible endpoint (local Ollama `/v1` is fine but **not required**), or `protocol = "ollama"`. Keys never go into world saves. On a dedicated server, HTTP leaves from the server process.
 
-   If that name is not in the list, either pull it and tag it with that name, or change the configuration (see below) to the name actually shown by `ollama list`.
-3. Confirm the API is reachable. Visiting `http://127.0.0.1:11434` in a browser should show that Ollama is running.
+## Install
 
-On a dedicated server, requests are sent by the **server**. `baseUrl` must be an address the server itself can reach. Ollama on a player's computer will not be used. Dialogue leaves the game process and is sent to the model service at that address.
+See **[docs/INSTALL.en.md](docs/INSTALL.en.md)**. Short version: drop this jar + **GeckoLib 4.9.x** into `mods`.
 
-## Installing into the Game
+## Dev environment
 
-Put the built `ollamanpc-0.1.0.jar` into the instance's `mods` folder, and also install **GeckoLib 4.9.x** (NeoForge 1.21.1). `neoforge.mods.toml` lists it as a required dependency.
+Gradle paths are machine-local. On a new machine:
 
-When running `runClient` in the development environment, Gradle puts GeckoLib on the classpath automatically, so no manual installation is needed.
-
-## Development Environment
-
-This repository's Gradle configuration was written for the current development machine. When switching machines, change two places first:
-
-- `org.gradle.java.home` and `org.gradle.java.installations.paths` in `gradle.properties` point to the local JDK 21. Use forward slashes, e.g. `D:/JDK21`.
-- `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` currently points to a local file `D:/tools/gradle-8.10.2-bin.zip`. Place that archive at the same path, or change it back to the official URL:
+- Point `org.gradle.java.home` and `org.gradle.java.installations.paths` in `gradle.properties` at JDK 21 (forward slashes, e.g. `D:/JDK21`).
+- `gradle/wrapper/gradle-wrapper.properties` may point at a local zip; place the same archive there or switch to the official URL:
 
   ```properties
   distributionUrl=https\://services.gradle.org/distributions/gradle-8.10.2-bin.zip
@@ -79,97 +83,92 @@ From the project root:
 .\gradlew.bat build
 ```
 
-The `build` output is at `build/libs/ollamanpc-0.1.0.jar`.
+Output jar: `build/libs/ollamanpc-0.1.0.jar`.
 
-`devtools/` contains local probe scripts for spawning and damage rules; you do not need it to play.
+`devtools/` holds local probe scripts; not needed to play.
 
-## After Entering the World
+## After you enter the world
 
-`spawnOnWorldStart` is enabled by default. The first time the world loads, the companion appears near the Overworld spawn point, with a default offset of 4 blocks. She does not disappear with distance, and her health never drops below 1.
+`spawnOnWorldStart` defaults on. On first load she appears near Overworld spawn (default offset 4). She does not despawn from distance and health never goes below 1.
 
-The **AI Villager Spawn Egg** is in the "Spawn Eggs" tab of the creative inventory. If a companion already exists in the world, using the spawn egg on air shows "She is already here." and does not summon another one. The spawn egg is useful when auto-spawn is turned off, or when you need to put her back into a world that does not have a companion yet.
+Creative inventory has an **Aevira spawn egg**. If a companion already exists, using the egg on air says she is already here. Use it when auto-spawn is off or the world has no companion yet.
 
-She looks at nearby players and can swim, but she will not follow you on her own.
+She looks at nearby players, swims, and follows the bound player. Opening the dialogue panel makes her stand still.
 
-## How to Talk to Her
+## How to talk
 
-Stand **within 10 blocks** of her with no obstruction blocking your line of sight:
+Stay within **10 blocks** with line of sight:
 
-- **Right-click** to open the dialogue panel. The left side shows the chat log, the right side shows health, affinity, and interaction buttons, and the bottom is the input box. The game does not pause while the panel is open, so her reply can come back into the game.
-- When your crosshair is on her and she is within **8 blocks**, the normal chat box also sends the message to her instead of public chat. You will see a gray `[You -> Frasnow]`.
+- **Right-click** opens the dialogue panel. Chat log on the left; health, affinity, and action buttons on the right; input at the bottom. The game does not pause so replies can return.
+- With the crosshair on her within **8 blocks**, vanilla chat goes only to her. You see grey `[You -> Aevira]`.
 
-While she is thinking, `...` appears above her head first. If you speak again before the previous reply comes back, you will see "Still thinking about the last sentence...". On success, the reply appears in the dialogue panel and in the speech bubble above her head; the bubble stays for about 10 seconds (200 ticks) by default. If Ollama is unreachable or times out, "(speechless)" appears above her head, and the chat bar shows the failure reason in red.
+While thinking, `...` shows above her head. Speaking again before the previous reply returns shows "Still thinking about the last sentence...". On success the line appears in the panel and bubble (~10s / 200 ticks by default). If the endpoint is down or times out, she falls back to a persona canned line and the chat bar shows a red reason.
 
-A single input is limited to 200 characters (dialogue panel) or 256 characters (chat box). By default, the history sent to the model keeps the most recent 6 turns.
+Input caps: 200 chars (panel) or 256 (chat). History sent to the model defaults to the last 6 turns.
 
-## Interactions and Affinity
+## Interaction and affinity
 
-The right side of the dialogue panel has four buttons:
+Besides interactions, the right side can follow, stay, sit, recall, set home, go home, resume, view memory, or return gifts:
 
 | Button | Effect |
 | --- | --- |
-| Give the held item | Consumes 1 item from the main hand. She holds it; whatever she was holding drops to the ground. |
-| Pat head | Increases affinity based on the current scene and makes her react accordingly. |
-| Hold hands | Same as above. |
-| Caress face | Same as above. |
+| Give held item | Consumes 1 from main hand. She holds it; previous held item goes to her pouch. |
+| Pat / Hold hands / Caress face | Scene-based affinity and a reaction. |
+| Sit / Set home / Go home / Resume | Sit in place; mark home; walk home; clear stay/sit and resume autonomy. |
+| Return gifts | Returns pouch + held gift at once. |
 
 Gifts:
 
-- Flowers: **+1** by default
-- Other items (including food): **+0.5** by default
-- Wither roses, rotten flesh: **-2** by default
+- Flowers: default **+1**
+- Other items (including food): default **+0.5**
+- Wither rose, rotten flesh: default **-2**
 
-Touch bonuses depend on the scene. Combat applies if a hostile mob is within 16 blocks, or if you have been hit by a mob in the last 10 seconds:
+Touch bonuses by scene (hostiles within 16 blocks, or you were hit by a mob in the last 10s → combat):
 
 | Scene | Default affinity |
 | --- | --- |
 | Combat | +2.0 |
-| Village (at least 2 villagers within 32 blocks) | +1.5 |
+| Village (≥2 villagers within 32) | +1.5 |
 | Indoors (no sky above) | +1.5 |
 | Outdoors | +0.5 |
 
-Other default gains:
+Other defaults:
 
-- Initial affinity **10 / 100**
-- **+0.2** per conversation message
-- About **+0.4** per minute while the player stays within 12 blocks of her
+- Starting affinity **10 / 100**
+- Each chat line **+0.2**
+- Player within 12 blocks ~**+0.4** per minute
 
-Affinity is written into her prompt, so the number changes her tone:
+Affinity goes into the prompt and changes behavior. Stages:
 
-| Affinity | Attitude |
-| --- | --- |
-| Below 25 | Very short, perfunctory, distant |
-| 25 to 49 | Guarded, on the cold side |
-| 50 to 74 | Already cares, but will not admit it |
-| 75 and above | Lets attachment show, then covers it with coldness |
+| Affinity | Stage | Visible difference |
+| --- | --- | --- |
+| &lt; 25 | Stranger | Stands farther; no unsolicited greeting |
+| 25–49 | Acquaintance | Normal distance; may greet when you approach |
+| 50–74 | Close | Stands nearer; may care and approach on low health |
+| ≥ 75 | Trusted | Closer still; stronger animation on stage cross / care |
 
-Player attacks, melee, and arrows cannot hit her. Damage from other mobs is reduced to 40% of the original by default, and environmental damage such as fall damage, lava, and drowning is reduced to 15% by default. Her health stops at a minimum of 1, so she cannot die.
+Player melee and arrows cannot hit her. Other mob damage defaults to 40%; fall/lava/drown etc. to 15%. Health floors at 1 — she does not die.
 
 ## Configuration
 
-This is a server configuration, one per save:
+Per-world server config:
 
 ```text
-<save directory>/serverconfig/ollamanpc-server.toml
+<save>/serverconfig/ollamanpc-server.toml
 ```
 
-When running the client, saves are under `run/saves/<world name>/`. On a dedicated server, it is under that world's directory. The file is generated after entering the world for the first time. Re-enter that world after changing it.
+Client saves live under `run/saves/<world>/`. Dedicated servers use that world's folder. The file is created after first enter. Re-enter after edits.
 
 ```toml
 [ollama]
-    # Do not end with a trailing slash
+    # Legacy. Mapped only while common config is still at defaults
     baseUrl = "http://127.0.0.1:11434"
-    # Must match the name in `ollama list`
     model = "qwen2.5_7B:latest"
-    # Per-request timeout in seconds. Range 5–600
     timeoutSeconds = 120
 
 [dialogue]
-    # Used only when the character has no prompt of her own
-    systemPrompt = "你是一个 Minecraft 世界里的村民 NPC。只输出你要说的话本身，不要旁白、不要动作描写、不要引号，用中文，不超过 40 字。"
-    # Number of history turns sent to the model, 0–32
+    systemPrompt = "You are a villager NPC in Minecraft. Output only spoken lines, no narration, no quotes, keep it short."
     maxHistoryTurns = 6
-    # How long the speech above her head stays, in ticks. 20 ticks = 1 second
     speechTtlTicks = 200
 
 [affinity]
@@ -187,24 +186,52 @@ When running the client, saves are under `run/saves/<world name>/`. On a dedicat
 [protection]
     mobDamageMultiplier = 0.4
     environmentDamageMultiplier = 0.15
-    # Health will not drop below this value
     minHealth = 1.0
 
 [spawn]
-    # When disabled, she no longer appears automatically; place her with the spawn egg
     spawnOnWorldStart = true
-    # Distance from the world spawn point in blocks, 0–64
     spawnOffset = 4
+
+[behavior]
+    fleeBelowHealth = 8.0
+    eventsEnabled = true
+    combatAssist = true
 ```
+
+Model endpoints are **not** per-world. They live in the install directory `config/ollamanpc-common.toml`:
+
+```toml
+[model]
+    # openai_compatible (recommended) or ollama (native /api/chat)
+    protocol = "openai_compatible"
+    baseUrl = "http://127.0.0.1:11434/v1"
+    model = "qwen2.5_7B:latest"
+    # Env var name; leave unused for local no-key gateways
+    apiKeyEnv = "OLLAMA_NPC_API_KEY"
+    # none | canned (legacy cloud is treated as canned)
+    fallback = "canned"
+    timeoutSeconds = 30
+    coldStartSeconds = 120
+```
+
+Simpler path: companion panel → **Model**, or open this mod from the mods list. Top fields are **dialogue LLM** URL / model / API Key; enable **TTS / ASR** (off by default) and fill voice URLs on the right (Key/URL can be shared with chat). Saves to `config/ollamanpc/player-model.json` on this machine — **never into a world save**; keys are not logged. On dedicated servers, edit that file on the server host.
+
+With TTS on, her final line is synthesized on the client (OpenAI-compatible `/audio/speech`, WAV). Failures can fall back to Windows system speech, or mute after one tip. With ASR on, hold **V** (Controls) to record — in-world or with the dialogue panel open; a simple meter shows progress/level. Release to transcribe; the text enters the panel as a user turn on the same dialogue path. Max about 8 seconds (`asrMaxSeconds` in `player-model.json`). Whether speech leaves this machine depends on the endpoint you configure.
+
+Legacy `[ollama]`, old `dialogue` / `[model.cloud]` still map when the main config is untouched and `player-model` is empty. Env `OLLAMA_NPC_API_KEY` still works. Remote chat/voice endpoints send content off-machine.
+
+`fallback = canned` (or legacy `cloud`) uses persona short lines after primary failure. `none` also ends on canned. Dialogue timeout defaults to 30s; raise `coldStartSeconds` for first weight load. A failed health check skips waiting the full timeout.
 
 ## FAQ
 
-**She says "(speechless)".** Check the red reason in the chat bar. Common causes are Ollama not running, a wrong `baseUrl`, or `model` not matching `ollama list`. The default timeout is 120 seconds; when a large model loads its weights for the first time, you can raise `timeoutSeconds` first.
+**She says a very short line and the chat bar is red.** The model did not connect, so a persona canned line was used. Common causes: endpoint down, wrong `baseUrl`/`protocol`, or `model` mismatch. Default timeout 30s; raise `coldStartSeconds` for first load.
 
-**The message was sent, but she does not react.** The crosshair must be on her, and the distance must not exceed 8 blocks. Farther away, chat remains ordinary public chat. The right-click dialogue limit is 10 blocks, and you must also be able to see her.
+**Chat sent, no reaction.** Crosshair on her within 8 blocks. Farther chat is public. Right-click range is 10 with line of sight.
 
-**She is not in the world.** Check whether `spawnOnWorldStart` is `true`. If there is no standable position around the spawn point, this attempt is skipped and retried the next time you enter the world. The log will contain `[OllamaNPC] no room for the companion`. You can also turn off auto-spawn and place her yourself with the spawn egg.
+**She is missing.** Check `spawnOnWorldStart`. No standable spot near spawn skips this attempt. Log: `[OllamaNPC] no room for the companion`. Or disable auto-spawn and use the egg.
 
-**I want to change the model.** Change `model` in that save's `serverconfig/ollamanpc-server.toml`, save, and re-enter the world. Do not edit the Java source.
+**Change the model.** Panel → Model, or mods-list config: URL, model name, API Key → `player-model.json`. Advanced: `[model]` in `ollamanpc-common.toml`.
 
-**I want a different character, or for her to remember older events.** This version has no in-game persona switch and no long-term memory. Both are P0 in [docs/Plan.md](docs/Plan.md).
+**Change the character.** Panel → Persona: apply, create, or edit customs; built-ins need a copy. Defaults Aevira and Yukino. Level 2: `/ollamanpc persona <id>`. Or drop JSON into `config/ollamanpc/personas/`.
+
+**She forgets casual talk.** Gifts and clear mentions of Nether, End, or going home leave important memory. Use panel **Memory**. Full dump: `/ollamanpc memory dump` (permission 2).

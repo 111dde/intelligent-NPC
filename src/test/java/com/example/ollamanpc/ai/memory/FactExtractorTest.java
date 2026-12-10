@@ -47,6 +47,21 @@ class FactExtractorTest {
     }
 
     @Test
+    void eventTriggeredSingleChat() {
+        var episode = FactExtractor.fromUserChat("我等下去下界", 12L, "p");
+        assertTrue(episode.isPresent());
+        assertEquals("玩家说自己要去下界", episode.get().text());
+        assertEquals("chat", episode.get().kind());
+    }
+
+    @Test
+    void placeRevisitFact() {
+        Episode episode = FactExtractor.fromPlaceRevisit("村庄", 5L, "p");
+        assertEquals("place", episode.kind());
+        assertTrue(episode.text().contains("村庄"));
+    }
+
+    @Test
     void fullHistoryStillKeepsAFactSaidThisSession() {
         com.example.ollamanpc.ai.Conversation conversation = new com.example.ollamanpc.ai.Conversation();
         for (int i = 0; i < 60; i++) {

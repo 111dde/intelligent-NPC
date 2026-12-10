@@ -2,6 +2,7 @@ package com.example.ollamanpc.ai;
 
 import com.example.ollamanpc.OllamaNpcMod;
 import com.example.ollamanpc.ai.behavior.AffinityGain;
+import com.example.ollamanpc.ai.memory.FactExtractor;
 import com.example.ollamanpc.ai.memory.RelationFact;
 import com.example.ollamanpc.ai.memory.RelationLedger;
 import com.example.ollamanpc.ai.memory.Sessions;
@@ -27,8 +28,10 @@ import com.example.ollamanpc.ai.model.Purpose;
 import com.example.ollamanpc.ai.model.Route;
 import com.example.ollamanpc.ai.prompt.ReplyCheck;
 import com.example.ollamanpc.config.ModConfig;
+import com.example.ollamanpc.config.PlayerModelFiles;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.network.NpcReplyPayload;
+import com.example.ollamanpc.network.NpcSpeechPayload;
 import com.example.ollamanpc.world.CompanionData;
 import com.example.ollamanpc.world.CompanionTracker;
 import net.minecraft.ChatFormatting;
@@ -145,11 +148,12 @@ public final class NpcBrain {
             npc.conversation().addEvent(userTurn);
         } else {
             npc.conversation().addUser(userTurn);
+            ingestChatFact(npc, player, userTurn);
         }
         npc.showSpeech("...", 20 * 30);
         OllamaNpcMod.LOGGER.info("[OllamaNPC] -> {} ({}) | {}", name, npc.personaId(), logText);
 
-        AssembledPrompt assembled = assemble(npc, player, config);
+        AssembledPrompt assembled = assemble(npc, player, config, userTurn);
         List<ChatTurn> turns = toTurns(assembled);
         String canned = CannedLines.pick(npc.persona().canned(), npc.personaId(),
                 npc.roleState().mood().id(), userTurn.hashCode());
@@ -157,7 +161,8 @@ public final class NpcBrain {
                 npc.roleState().mood().id(), assembled.totalChars(), assembled.history().size(),
                 npc.roleState().episodes().size());
 
-        var plan = DialogueChain.plan(models, ModelRouter.ENV, ModelHealth::isDown);
+        var plan = DialogueChain.plan(models, ModelRouter.ENV, ModelHealth::isDown,
+                PlayerModelFiles.current());
         var future = DialogueChain.execute(plan,
                 route -> call(npc, models, route, turns),
                 ReplyCheck::speech,
@@ -169,14 +174,28 @@ public final class NpcBrain {
                 return;
             }
             server.execute(() -> finish(server, player, npc, token, name, config, outcome, error,
-                    lineCap, chatAnnounce));
+                    lineCap, chatAnnounce, event));
         });
+    }
+
+    /** Event-triggered fact write; RoleState dedupes identical text. */
+    private static void ingestChatFact(AiNpcEntity npc, ServerPlayer player, String userTurn) {
+        FactExtractor.fromUserChat(userTurn, npc.level().getGameTime(), player.getUUID().toString())
+                .ifPresent(episode -> {
+                    ModConfig.Snapshot config = ModConfig.snapshot();
+                    npc.roleState().addEpisode(episode, config.memoryMaxEpisodes());
+                    npc.roleState().addRelationFact(RelationFact.confirmed(
+                            episode.createdTick(),
+                            RelationFact.SOURCE_RULE,
+                            episode.text(),
+                            player.getUUID().toString()));
+                });
     }
 
     private static void finish(MinecraftServer server, ServerPlayer player, AiNpcEntity npc, int token,
                                String name, ModConfig.Snapshot config,
                                DialogueChain.Outcome outcome, Throwable error,
-                               int lineCap, boolean chatAnnounce) {
+                               int lineCap, boolean chatAnnounce, boolean event) {
         if (!npc.requests().isCurrent(token)) {
             npc.releaseBudgets();
             return;
@@ -190,8 +209,14 @@ public final class NpcBrain {
         }
 
         int personaCap = npc.persona().maxChars() > 0 ? npc.persona().maxChars() : 80;
-        int cap = lineCap > 0 ? lineCap : personaCap;
-        String line = outcome.canned() ? outcome.text() : ReplySanitizer.sanitize(outcome.text(), cap);
+        ReplySanitizer.Kind kind = outcome.canned()
+                ? ReplySanitizer.Kind.CANNED
+                : (event ? ReplySanitizer.Kind.EVENT : ReplySanitizer.Kind.DIALOGUE);
+        int typeCap = ReplySanitizer.effectiveCap(personaCap, kind);
+        int cap = lineCap > 0 ? Math.min(lineCap, typeCap) : typeCap;
+        String line = outcome.canned()
+                ? ReplySanitizer.sanitize(outcome.text(), cap, ReplySanitizer.Kind.CANNED)
+                : ReplySanitizer.sanitize(outcome.text(), cap, kind);
         if (line.isBlank()) {
             line = CannedLines.PLACEHOLDER;
         }
@@ -205,6 +230,9 @@ public final class NpcBrain {
             } else {
                 PacketDistributor.sendToPlayer(player, new NpcReplyPayload(npc.getId(), line));
             }
+            // Client synthesizes audio; server never ships bytes. Text remains authoritative.
+            PacketDistributor.sendToPlayer(player,
+                    new NpcSpeechPayload(npc.getId(), line, npc.persona().voiceId()));
             if (outcome.canned()) {
                 player.sendSystemMessage(failureMessage(name, outcome.failure()));
             }
@@ -283,7 +311,7 @@ public final class NpcBrain {
     }
 
     private static AssembledPrompt assemble(AiNpcEntity npc, ServerPlayer player,
-                                            ModConfig.Snapshot config) {
+                                            ModConfig.Snapshot config, String query) {
         WorldSnapshot snapshot = WorldSnapshots.capture(npc, player);
         npc.roleState().setWorldSnapshot(snapshot);
         boolean leftTooLong = CompanionTracker.leftTooLong(npc, config.uneasyAfterSeconds());
@@ -324,7 +352,9 @@ public final class NpcBrain {
                 snapshot,
                 history,
                 config.promptMaxChars(),
-                known));
+                known,
+                query == null ? "" : query,
+                npc.level().getGameTime()));
     }
 
     private static List<ChatTurn> toTurns(AssembledPrompt assembled) {

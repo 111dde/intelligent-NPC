@@ -16,8 +16,25 @@ public record PromptContext(
         WorldSnapshot snapshot,
         List<PromptMessage> history,
         int maxChars,
-        List<String> knownFacts
+        List<String> knownFacts,
+        String query,
+        long nowTick
 ) {
+    public PromptContext(
+            String personaPrompt,
+            float affinity,
+            Mood mood,
+            String relation,
+            List<Episode> episodic,
+            int recallK,
+            WorldSnapshot snapshot,
+            List<PromptMessage> history,
+            int maxChars,
+            List<String> knownFacts) {
+        this(personaPrompt, affinity, mood, relation, episodic, recallK, snapshot, history,
+                maxChars, knownFacts, "", 0L);
+    }
+
     public PromptContext {
         personaPrompt = personaPrompt == null ? "" : personaPrompt;
         relation = relation == null ? "" : relation;
@@ -28,5 +45,6 @@ public record PromptContext(
         mood = mood == null ? Mood.CALM : mood;
         recallK = Math.max(0, recallK);
         maxChars = Math.max(1, maxChars);
+        query = query == null ? "" : query;
     }
 }

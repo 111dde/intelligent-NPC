@@ -204,8 +204,7 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     }
 
     public String personaId() {
-        String id = this.entityData.get(DATA_PERSONA);
-        return id == null || id.isEmpty() ? PersonaRegistry.DEFAULT_ID : id;
+        return PersonaRegistry.canonicalize(this.entityData.get(DATA_PERSONA));
     }
 
     public Persona persona() {
@@ -213,7 +212,8 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     }
 
     public void setPersona(String id) {
-        this.entityData.set(DATA_PERSONA, PersonaRegistry.exists(id) ? id : PersonaRegistry.DEFAULT_ID);
+        String resolved = PersonaRegistry.canonicalize(id);
+        this.entityData.set(DATA_PERSONA, PersonaRegistry.exists(resolved) ? resolved : PersonaRegistry.DEFAULT_ID);
         applyPersonaName();
     }
 
@@ -327,7 +327,7 @@ public class AiNpcEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        this.entityData.set(DATA_PERSONA, tag.getString("Persona"));
+        this.entityData.set(DATA_PERSONA, PersonaRegistry.canonicalize(tag.getString("Persona")));
         if (tag.contains("AffinityUnits")) {
             setAffinityUnits(tag.getInt("AffinityUnits"));
         } else if (tag.contains("Affinity")) {

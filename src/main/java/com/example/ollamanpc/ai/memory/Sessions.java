@@ -26,6 +26,7 @@ public final class Sessions {
         session.close();
         UUID bound = npc.roleState().boundPlayerUuid();
         String playerId = bound == null ? "" : bound.toString();
+        // Sweep only: event-triggered writers already ran during the session.
         int cap = ModConfig.snapshot().memoryMaxEpisodes();
         for (Episode episode : FactExtractor.fromSession(
                 npc.conversation().turns(), from, npc.level().getGameTime(), playerId)) {

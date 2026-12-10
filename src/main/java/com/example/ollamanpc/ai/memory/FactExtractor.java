@@ -5,11 +5,12 @@ import com.example.ollamanpc.ai.ChatTurn;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Rule-based facts from a finished session. No model call: a later week may
- * add a short summarize prompt on top of this.
+ * Rule-based facts. Prefer event-triggered writers; session-end is a sweep.
+ * No model call — model text must not become high-confidence facts elsewhere.
  */
 public final class FactExtractor {
 
@@ -25,19 +26,35 @@ public final class FactExtractor {
             if (!"user".equals(turn.role()) || turn.event()) {
                 continue;
             }
-            String fact = factFromChat(turn.content());
-            if (fact == null) {
-                continue;
-            }
-            out.add(new Episode(
-                    UUID.randomUUID().toString(),
-                    createdTick,
-                    "chat",
-                    0.8F,
-                    Episode.clip(fact),
-                    playerUuid == null ? "" : playerUuid));
+            fromUserChat(turn.content(), createdTick, playerUuid).ifPresent(out::add);
         }
         return out;
+    }
+
+    /** Immediate extract for one player chat line (event-triggered path). */
+    public static Optional<Episode> fromUserChat(String text, long createdTick, String playerUuid) {
+        String fact = factFromChat(text);
+        if (fact == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new Episode(
+                UUID.randomUUID().toString(),
+                createdTick,
+                "chat",
+                0.8F,
+                Episode.clip(fact),
+                playerUuid == null ? "" : playerUuid));
+    }
+
+    public static Episode fromPlaceRevisit(String label, long createdTick, String playerUuid) {
+        String place = label == null || label.isBlank() ? "这里" : label.trim();
+        return new Episode(
+                UUID.randomUUID().toString(),
+                createdTick,
+                "place",
+                0.75F,
+                Episode.clip("你们又来到了" + place),
+                playerUuid == null ? "" : playerUuid);
     }
 
     static String factFromChat(String text) {

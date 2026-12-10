@@ -1,6 +1,7 @@
 package com.example.ollamanpc.ai.model;
 
 import com.example.ollamanpc.OllamaNpcMod;
+import com.example.ollamanpc.config.PlayerModelFiles;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -28,33 +29,35 @@ public final class ModelHealth {
     public static void onStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
         ProviderSettings settings = ModelSettings.current();
-        ModelRouter.health(settings, ModelRouter.ENV).whenComplete((response, error) -> {
-            if (!server.isRunning()) {
-                return;
-            }
-            server.execute(() -> {
-                ChatResponse result = response;
-                if (error != null || result == null) {
-                    result = ChatResponse.failure(settings.dialogueProvider(), "", ErrorKind.UNKNOWN, "health failed");
-                }
-                if (result.ok()) {
-                    failed = false;
-                    markUp(result.providerId());
-                    OllamaNpcMod.LOGGER.info("[OllamaNPC] health ok provider={} model={}",
-                            result.providerId(), result.model());
-                    return;
-                }
-                failed = true;
-                providerId = result.providerId();
-                errorKind = result.errorKind() == null ? ErrorKind.UNKNOWN : result.errorKind();
-                markDown(providerId);
-                OllamaNpcMod.LOGGER.warn("[OllamaNPC] health failed provider={} kind={}",
-                        providerId, errorKind);
-                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    tell(player);
-                }
-            });
-        });
+        ModelRouter.health(settings, ModelRouter.ENV, PlayerModelFiles.current())
+                .whenComplete((response, error) -> {
+                    if (!server.isRunning()) {
+                        return;
+                    }
+                    server.execute(() -> {
+                        ChatResponse result = response;
+                        if (error != null || result == null) {
+                            result = ChatResponse.failure(settings.dialogueProvider(), "",
+                                    ErrorKind.UNKNOWN, "health failed");
+                        }
+                        if (result.ok()) {
+                            failed = false;
+                            markUp(result.providerId());
+                            OllamaNpcMod.LOGGER.info("[OllamaNPC] health ok provider={} model={}",
+                                    result.providerId(), result.model());
+                            return;
+                        }
+                        failed = true;
+                        providerId = result.providerId();
+                        errorKind = result.errorKind() == null ? ErrorKind.UNKNOWN : result.errorKind();
+                        markDown(providerId);
+                        OllamaNpcMod.LOGGER.warn("[OllamaNPC] health failed provider={} kind={}",
+                                providerId, errorKind);
+                        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                            tell(player);
+                        }
+                    });
+                });
     }
 
     @SubscribeEvent
@@ -89,20 +92,7 @@ public final class ModelHealth {
     }
 
     public static String messageKey(String providerId, ErrorKind kind) {
-        if (kind == ErrorKind.UNREACHABLE && ProviderSettings.OLLAMA.equals(providerId)) {
-            return "message.ollamanpc.model.unreachable_local";
-        }
-        if (kind == ErrorKind.UNREACHABLE) {
-            return "message.ollamanpc.model.unreachable_cloud";
-        }
-        return switch (kind) {
-            case AUTH -> "message.ollamanpc.model.auth";
-            case MISSING_KEY -> "message.ollamanpc.model.missing_key";
-            case CLOUD_DISABLED -> "message.ollamanpc.model.cloud_disabled";
-            case BAD_RESPONSE -> "message.ollamanpc.model.bad_response";
-            case HTTP -> "message.ollamanpc.model.http";
-            default -> "message.ollamanpc.model.unknown";
-        };
+        return ModelErrorMessages.key(providerId, kind);
     }
 
     private ModelHealth() {

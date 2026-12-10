@@ -18,6 +18,7 @@ import java.util.List;
 /**
  * Create or edit a custom persona. Built-in ones open as copy-only:
  * id must change before save.
+ * Layout compresses and scrolls so Save stays reachable on short GUIs.
  */
 public class PersonaEditScreen extends Screen {
 
@@ -25,6 +26,8 @@ public class PersonaEditScreen extends Screen {
     private static final int TEXT = 0xFFE6E6E6;
     private static final int LABEL = 0xFF9A9A9A;
     private static final int ACCENT = 0xFF55FFFF;
+    private static final int FIELD_COUNT = 7;
+    private static final int CONTENT_TOP = 36;
 
     private final AiNpcEntity npc;
     private final Screen parent;
@@ -38,6 +41,14 @@ public class PersonaEditScreen extends Screen {
     private EditBox dislikedBox;
     private EditBox promptBox;
     private EditBox cannedBox;
+    private Button saveButton;
+    private Button applyButton;
+    private Button cancelButton;
+
+    private int scroll;
+    private int maxScroll;
+    private int rowStep = 36;
+    private int contentBottom;
     private String status = "";
 
     public PersonaEditScreen(AiNpcEntity npc, Screen parent, Persona seed, boolean builtinSource) {
@@ -59,59 +70,84 @@ public class PersonaEditScreen extends Screen {
     @Override
     protected void init() {
         int left = this.width / 2 - 160;
-        int y = 36;
         int width = 320;
+        int buttonY = this.height - 28;
+        this.contentBottom = buttonY - 8;
+        int available = Math.max(120, this.contentBottom - CONTENT_TOP);
+        this.rowStep = Math.min(36, Math.max(24, available / FIELD_COUNT));
+        int needed = FIELD_COUNT * this.rowStep;
+        this.maxScroll = Math.max(0, needed - available);
+        this.scroll = Math.min(this.scroll, this.maxScroll);
 
-        this.idBox = field(left, y, width, "id");
+        this.idBox = field(left, 0, width, "id");
         this.idBox.setValue(suggestId());
-        y += 36;
 
-        this.nameBox = field(left, y, width, "name");
+        this.nameBox = field(left, 0, width, "name");
         this.nameBox.setValue(this.seed == null ? "" : this.seed.displayName());
-        y += 36;
 
-        this.maxCharsBox = field(left, y, 80, "max");
+        this.maxCharsBox = field(left, 0, 80, "max");
         this.maxCharsBox.setValue(this.seed == null || this.seed.maxChars() <= 0
                 ? "40"
                 : String.valueOf(this.seed.maxChars()));
-        y += 36;
 
-        this.likedBox = field(left, y, width, "liked");
+        this.likedBox = field(left, 0, width, "liked");
         this.likedBox.setValue(join(this.seed == null ? List.of() : this.seed.likedItems()));
         this.likedBox.setMaxLength(500);
-        y += 36;
 
-        this.dislikedBox = field(left, y, width, "disliked");
+        this.dislikedBox = field(left, 0, width, "disliked");
         this.dislikedBox.setValue(join(this.seed == null ? List.of() : this.seed.dislikedItems()));
         this.dislikedBox.setMaxLength(500);
-        y += 36;
 
-        this.promptBox = field(left, y, width, "prompt");
+        this.promptBox = field(left, 0, width, "prompt");
         this.promptBox.setMaxLength(4000);
         this.promptBox.setValue(this.seed == null ? defaultPrompt() : this.seed.prompt());
-        y += 36;
 
-        this.cannedBox = field(left, y, width, "canned");
+        this.cannedBox = field(left, 0, width, "canned");
         this.cannedBox.setMaxLength(1000);
         this.cannedBox.setValue(cannedAsText(this.seed));
-        y += 40;
 
-        this.addRenderableWidget(Button.builder(
+        this.saveButton = this.addRenderableWidget(Button.builder(
                         Component.translatable("screen.ollamanpc.persona_save"),
                         b -> save(false))
-                .bounds(left, y, 100, 20).build());
-        this.addRenderableWidget(Button.builder(
+                .bounds(left, buttonY, 100, 20).build());
+        this.applyButton = this.addRenderableWidget(Button.builder(
                         Component.translatable("screen.ollamanpc.persona_save_apply"),
                         b -> save(true))
-                .bounds(left + 108, y, 120, 20).build());
-        this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
-                .bounds(left + 236, y, 84, 20).build());
+                .bounds(left + 108, buttonY, 120, 20).build());
+        this.cancelButton = this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
+                .bounds(left + 236, buttonY, 84, 20).build());
+
+        placeFields();
     }
 
     private EditBox field(int x, int y, int width, String name) {
         EditBox box = new EditBox(this.font, x, y + 12, width, 18, Component.literal(name));
         this.addRenderableWidget(box);
         return box;
+    }
+
+    private void placeFields() {
+        EditBox[] boxes = {
+                this.idBox, this.nameBox, this.maxCharsBox, this.likedBox,
+                this.dislikedBox, this.promptBox, this.cannedBox
+        };
+        for (int i = 0; i < boxes.length; i++) {
+            EditBox box = boxes[i];
+            if (box == null) {
+                continue;
+            }
+            int labelY = CONTENT_TOP + i * this.rowStep - this.scroll;
+            int boxY = labelY + 12;
+            box.setY(boxY);
+            boolean visible = boxY + 18 > CONTENT_TOP - 4 && boxY < this.contentBottom;
+            box.visible = visible;
+            box.active = visible;
+        }
+        if (this.saveButton != null) {
+            this.saveButton.visible = true;
+            this.applyButton.visible = true;
+            this.cancelButton.visible = true;
+        }
     }
 
     private String suggestId() {
@@ -125,7 +161,7 @@ public class PersonaEditScreen extends Screen {
     }
 
     private static String defaultPrompt() {
-        return "你是 Minecraft 世界里玩家的伙伴。用中文短句回答，不要旁白。";
+        return Component.translatable("screen.ollamanpc.persona_default_prompt").getString();
     }
 
     private static String join(List<String> values) {
@@ -189,12 +225,14 @@ public class PersonaEditScreen extends Screen {
             maxChars = Integer.parseInt(this.maxCharsBox.getValue().trim());
         } catch (NumberFormatException ignored) {
         }
+        // Keep existing voiceId (schema field for TTS); this screen does not edit it yet.
+        String voiceId = this.seed == null || this.seed.voiceId() == null ? "" : this.seed.voiceId();
         Persona persona = new Persona(
                 id,
                 this.nameBox.getValue().isBlank() ? id : this.nameBox.getValue().trim(),
                 this.promptBox.getValue(),
                 maxChars,
-                "",
+                voiceId,
                 parseCanned(this.cannedBox.getValue()),
                 splitItems(this.likedBox.getValue()),
                 splitItems(this.dislikedBox.getValue()));
@@ -207,33 +245,49 @@ public class PersonaEditScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(graphics, mouseX, mouseY, partialTick);
         int left = this.width / 2 - 160;
-        graphics.fill(left - 8, 20, left + 328, this.height - 16, PANEL_BG);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 24, ACCENT);
+        graphics.fill(left - 8, 16, left + 328, this.height - 8, PANEL_BG);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 20, ACCENT);
 
-        int y = 36;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.persona_field_id"), left, y, LABEL, false);
-        y += 36;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.persona_field_name"), left, y, LABEL, false);
-        y += 36;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.persona_field_max"), left, y, LABEL, false);
-        y += 36;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.persona_field_liked"), left, y, LABEL, false);
-        y += 36;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.persona_field_disliked"), left, y, LABEL, false);
-        y += 36;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.persona_field_prompt"), left, y, LABEL, false);
-        y += 36;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.persona_field_canned"), left, y, LABEL, false);
+        String[] labels = {
+                "screen.ollamanpc.persona_field_id",
+                "screen.ollamanpc.persona_field_name",
+                "screen.ollamanpc.persona_field_max",
+                "screen.ollamanpc.persona_field_liked",
+                "screen.ollamanpc.persona_field_disliked",
+                "screen.ollamanpc.persona_field_prompt",
+                "screen.ollamanpc.persona_field_canned"
+        };
+        for (int i = 0; i < labels.length; i++) {
+            int labelY = CONTENT_TOP + i * this.rowStep - this.scroll;
+            if (labelY + 12 > CONTENT_TOP - 4 && labelY < this.contentBottom) {
+                graphics.drawString(this.font, Component.translatable(labels[i]), left, labelY, LABEL, false);
+            }
+        }
 
+        if (this.maxScroll > 0) {
+            graphics.drawCenteredString(this.font,
+                    Component.translatable("screen.ollamanpc.persona_scroll_hint"),
+                    this.width / 2, this.contentBottom - 2, LABEL);
+        }
         if (this.builtinSource) {
             graphics.drawCenteredString(this.font,
                     Component.translatable("screen.ollamanpc.persona_copy_hint"),
-                    this.width / 2, this.height - 48, LABEL);
+                    this.width / 2, this.height - 52, LABEL);
         }
         if (!this.status.isBlank()) {
-            graphics.drawCenteredString(this.font, this.status, this.width / 2, this.height - 34, TEXT);
+            graphics.drawCenteredString(this.font, this.status, this.width / 2, this.height - 40, TEXT);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.maxScroll > 0) {
+            this.scroll = Math.max(0, Math.min(this.maxScroll, this.scroll - (int) Math.signum(scrollY) * this.rowStep));
+            placeFields();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override

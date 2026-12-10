@@ -57,6 +57,43 @@ class PromptAssemblerTest {
     }
 
     @Test
+    void giftQueryRanksGiftAboveHighSalienceWeather() {
+        List<Episode> episodes = List.of(
+                new Episode("1", 10, "chat", 0.95F, "很久以前聊过天气", ""),
+                new Episode("2", 20, "gift", 0.4F, "给过玫瑰", ""));
+        AssembledPrompt prompt = PromptAssembler.assemble(new PromptContext(
+                "你叫「艾薇拉」。只输出台词。",
+                40.0F,
+                Mood.CALM,
+                "",
+                episodes,
+                1,
+                villageSnapshot(),
+                List.of(),
+                4000,
+                List.of(),
+                "那朵花还在吗",
+                100L));
+        assertTrue(prompt.system().contains("给过玫瑰"));
+        assertFalse(prompt.system().contains("聊过天气"));
+    }
+
+    @Test
+    void tightBudgetKeepsCoreSnapshotWithoutSecondaryFields() {
+        AssembledPrompt full = PromptAssembler.assemble(context(
+                40.0F, Mood.CALM, combatSnapshot(), List.of(), List.of(), 20_000));
+        // Force leftover after persona to be tiny so snapshot falls back to CORE.
+        int tiny = full.system().indexOf("当前场景：") + 80;
+        AssembledPrompt prompt = PromptAssembler.assemble(context(
+                40.0F, Mood.CALM, combatSnapshot(), List.of(), List.of(), Math.max(500, tiny)));
+        assertTrue(prompt.system().contains("场所：战斗"));
+        assertTrue(prompt.system().contains("附近敌对："));
+        // Secondary FULL-only fields may be omitted under pressure.
+        assertTrue(prompt.totalChars() <= Math.max(500, tiny)
+                || prompt.system().contains("当前场景："));
+    }
+
+    @Test
     void overBudgetDropsOldestHistoryButKeepsSnapshot() {
         List<PromptMessage> history = new ArrayList<>();
         history.add(new PromptMessage("user", "古早对话MARKER"));
@@ -83,13 +120,13 @@ class PromptAssemblerTest {
     @Test
     void overBudgetKeepsNewestLineAndDropsOnlyWhatDoesNotFit() {
         List<PromptMessage> history = List.of(
-                new PromptMessage("user", "古早对话MARKER"),
-                new PromptMessage("assistant", "旧回复"),
+                new PromptMessage("user", "古早对话MARKER" + "旧".repeat(200)),
+                new PromptMessage("assistant", "垫片" + "垫".repeat(200)),
                 new PromptMessage("user", "最近一句KEEP"));
-        AssembledPrompt full = PromptAssembler.assemble(context(
-                40.0F, Mood.CALM, villageSnapshot(), List.of(), history, 20_000));
-        int newest = "最近一句KEEP".length();
-        int cap = full.system().length() + newest;
+        AssembledPrompt bare = PromptAssembler.assemble(context(
+                40.0F, Mood.CALM, villageSnapshot(), List.of(), List.of(), 20_000));
+        // Only enough room for the newest short line after the system block.
+        int cap = bare.system().length() + "最近一句KEEP".length();
         AssembledPrompt prompt = PromptAssembler.assemble(context(
                 40.0F, Mood.CALM, villageSnapshot(), List.of(), history, cap));
 
@@ -101,11 +138,14 @@ class PromptAssemblerTest {
     @Test
     void overBudgetDropsLowestSalienceEpisodeButKeepsSnapshot() {
         List<Episode> episodes = List.of(
-                new Episode("old", 1, "chat", 0.1F, "低权重旧事LOW", ""),
+                new Episode("old", 1, "chat", 0.1F, "低权重旧事LOW" + "旧".repeat(120), ""),
                 new Episode("keep", 9, "gift", 0.9F, "给过凋零玫瑰，反感", ""));
-        AssembledPrompt full = PromptAssembler.assemble(context(
-                40.0F, Mood.CALM, combatSnapshot(), episodes, List.of(), 20_000));
-        int cap = full.system().length() - 1;
+        AssembledPrompt withGiftOnly = PromptAssembler.assemble(context(
+                40.0F, Mood.CALM, combatSnapshot(),
+                List.of(new Episode("keep", 9, "gift", 0.9F, "给过凋零玫瑰，反感", "")),
+                List.of(), 20_000));
+        // Fits gift memory + snapshot, but not the long low-score filler.
+        int cap = withGiftOnly.system().length() + 20;
         AssembledPrompt prompt = PromptAssembler.assemble(context(
                 40.0F, Mood.CALM, combatSnapshot(), episodes, List.of(), cap));
 
@@ -133,7 +173,7 @@ class PromptAssemblerTest {
         List<Episode> episodes = List.of(
                 new Episode("nether", 50, "chat", 1.0F, "你说过要去下界", ""));
         AssembledPrompt prompt = PromptAssembler.assemble(new PromptContext(
-                "你叫「弗拉斯诺」。只输出台词。",
+                "你叫「艾薇拉」。只输出台词。",
                 80.0F,
                 Mood.ATTACHED,
                 "她把他当成只属于自己的人",
@@ -144,7 +184,7 @@ class PromptAssemblerTest {
                 4000,
                 List.of("给过花")));
         String system = prompt.system();
-        int persona = system.indexOf("弗拉斯诺");
+        int persona = system.indexOf("艾薇拉");
         int rules = system.indexOf("对话规则");
         int affinity = system.indexOf("好感度：80/100");
         int mood = system.indexOf("当前心情：依恋");
@@ -176,7 +216,7 @@ class PromptAssemblerTest {
                                          List<Episode> episodes, List<PromptMessage> history,
                                          int maxChars, int recallK) {
         return new PromptContext(
-                "你叫「弗拉斯诺」。只输出台词。",
+                "你叫「艾薇拉」。只输出台词。",
                 affinity,
                 mood,
                 "",

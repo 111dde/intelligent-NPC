@@ -1,5 +1,7 @@
 package com.example.ollamanpc.ai.model;
 
+import com.example.ollamanpc.config.PlayerModelPrefs;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -44,11 +46,22 @@ public final class DialogueChain {
 
     public static List<Attempt> plan(ProviderSettings settings, Function<String, String> keys,
                                      Predicate<String> down) {
+        return plan(settings, keys, down, PlayerModelPrefs.empty());
+    }
+
+    /**
+     * Same as {@link #plan(ProviderSettings, Function, Predicate)} but applies installation-local
+     * prefs (UI Key / overlays) when choosing routes.
+     */
+    public static List<Attempt> plan(ProviderSettings settings, Function<String, String> keys,
+                                     Predicate<String> down, PlayerModelPrefs prefs) {
+        PlayerModelPrefs safe = prefs == null ? PlayerModelPrefs.empty() : prefs;
         List<Attempt> steps = new ArrayList<>();
-        Route primary = ModelRouter.choose(Purpose.DIALOGUE, settings, keys);
+        Route primary = ModelRouter.choose(Purpose.DIALOGUE, settings, keys, safe);
         steps.add(attempt(Stage.PRIMARY, primary, down));
         if (wantsCloud(settings, primary)) {
-            Route cloud = ModelRouter.choose(Purpose.DIALOGUE, settings.withDialogue(ProviderSettings.OPENAI), keys);
+            Route cloud = ModelRouter.choose(Purpose.DIALOGUE,
+                    settings.withDialogue(ProviderSettings.OPENAI), keys, safe);
             steps.add(attempt(Stage.CLOUD, cloud, down));
         }
         steps.add(new Attempt(Stage.CANNED, null, false));

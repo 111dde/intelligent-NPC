@@ -7,8 +7,10 @@ import com.example.ollamanpc.network.ModNetwork;
 import com.example.ollamanpc.network.NpcDialoguePayload;
 import com.example.ollamanpc.network.NpcReactionPayload;
 import com.example.ollamanpc.network.NpcReplyPayload;
+import com.example.ollamanpc.network.NpcSpeechPayload;
 import com.example.ollamanpc.network.PersonaCatalogPayload;
 import com.example.ollamanpc.network.PersonaDetailPayload;
+import com.example.ollamanpc.client.voice.VoiceClient;
 import com.example.ollamanpc.persona.Persona;
 import com.example.ollamanpc.persona.PersonaParser;
 import net.minecraft.client.Minecraft;
@@ -29,6 +31,7 @@ public final class ClientNetwork {
         PayloadRegistrar registrar = event.registrar(ModNetwork.PROTOCOL_VERSION);
         registrar.playToClient(NpcDialoguePayload.TYPE, NpcDialoguePayload.CODEC, ClientNetwork::onDialogue);
         registrar.playToClient(NpcReplyPayload.TYPE, NpcReplyPayload.CODEC, ClientNetwork::onReply);
+        registrar.playToClient(NpcSpeechPayload.TYPE, NpcSpeechPayload.CODEC, ClientNetwork::onSpeech);
         registrar.playToClient(NpcReactionPayload.TYPE, NpcReactionPayload.CODEC, ClientNetwork::onReaction);
         registrar.playToClient(MemoryViewPayload.TYPE, MemoryViewPayload.CODEC, ClientNetwork::onMemory);
         registrar.playToClient(PersonaCatalogPayload.TYPE, PersonaCatalogPayload.CODEC, ClientNetwork::onPersonaCatalog);
@@ -41,6 +44,10 @@ public final class ClientNetwork {
 
     private static void onReply(NpcReplyPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> DialogueClient.appendReply(payload));
+    }
+
+    private static void onSpeech(NpcSpeechPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> VoiceClient.onSpeech(payload.entityId(), payload.text(), payload.voiceId()));
     }
 
     private static void onMemory(MemoryViewPayload payload, IPayloadContext context) {

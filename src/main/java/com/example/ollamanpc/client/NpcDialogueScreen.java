@@ -4,9 +4,10 @@ import com.example.ollamanpc.ai.ChatTurn;
 import com.example.ollamanpc.ai.NpcInteractions;
 import com.example.ollamanpc.ai.behavior.RelationStage;
 import com.example.ollamanpc.entity.AiNpcEntity;
-import com.example.ollamanpc.network.ChatToNpcPayload;
+import com.example.ollamanpc.client.voice.VoiceKeyMappings;
 import com.example.ollamanpc.network.NpcActionPayload;
 import com.example.ollamanpc.network.PersonaCatalogRequestPayload;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -363,11 +364,31 @@ public class NpcDialogueScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (isPushToTalkKey(keyCode)) {
+            // Let VoiceInputHandler poll GLFW; do not type the letter into the input box.
+            return true;
+        }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
             sendCurrentInput();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        InputConstants.Key bound = VoiceKeyMappings.PUSH_TO_TALK.getKey();
+        if (bound.getType() == InputConstants.Type.KEYSYM
+                && this.minecraft != null
+                && InputConstants.isKeyDown(this.minecraft.getWindow().getWindow(), bound.getValue())) {
+            return true;
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    private static boolean isPushToTalkKey(int keyCode) {
+        InputConstants.Key bound = VoiceKeyMappings.PUSH_TO_TALK.getKey();
+        return bound.getType() == InputConstants.Type.KEYSYM && bound.getValue() == keyCode;
     }
 
     private void sendCurrentInput() {
@@ -376,9 +397,12 @@ public class NpcDialogueScreen extends Screen {
             return;
         }
         this.input.setValue("");
+        DialogueClient.sendPlayerText(this.npc.getId(), message);
+    }
+
+    void appendUserLine(String text) {
+        this.history.add(new ChatTurn("user", text));
         this.scroll = 0;
-        this.history.add(new ChatTurn("user", message));
-        PacketDistributor.sendToServer(new ChatToNpcPayload(this.npc.getId(), message));
     }
 
     void appendNpcLine(String text) {

@@ -10,7 +10,7 @@ public final class CannedLines {
 
     public static final String PLACEHOLDER = "……";
 
-    private static final List<Persona.CannedLine> FRASNOW = List.of(
+    private static final List<Persona.CannedLine> AEVIRA = List.of(
             line("calm", "嗯。"),
             line("calm", "说吧。"),
             line("calm", "信号断了。你再说一遍。"),
@@ -65,8 +65,9 @@ public final class CannedLines {
         if ("yukino".equals(personaId)) {
             return YUKINO;
         }
-        if ("frasnow".equals(personaId) || personaId == null || personaId.isBlank()) {
-            return FRASNOW;
+        if ("aevira".equals(personaId) || "frasnow".equals(personaId)
+                || personaId == null || personaId.isBlank()) {
+            return AEVIRA;
         }
         return GENERIC;
     }

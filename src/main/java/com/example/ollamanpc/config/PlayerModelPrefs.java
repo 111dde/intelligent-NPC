@@ -16,7 +16,13 @@ public record PlayerModelPrefs(
         String ttsApiKey,
         String asrBaseUrl,
         String asrApiKey,
-        boolean voiceShareLlmKey
+        boolean voiceShareLlmKey,
+        boolean ttsEnabled,
+        boolean asrEnabled,
+        boolean systemTtsFallback,
+        String ttsModel,
+        String asrModel,
+        int asrMaxSeconds
 ) {
     public PlayerModelPrefs {
         llmBaseUrl = nullToEmpty(llmBaseUrl);
@@ -26,10 +32,22 @@ public record PlayerModelPrefs(
         ttsApiKey = nullToEmpty(ttsApiKey);
         asrBaseUrl = nullToEmpty(asrBaseUrl);
         asrApiKey = nullToEmpty(asrApiKey);
+        ttsModel = nullToEmpty(ttsModel);
+        asrModel = nullToEmpty(asrModel);
+        if (ttsModel.isBlank()) {
+            ttsModel = "tts-1";
+        }
+        if (asrModel.isBlank()) {
+            asrModel = "whisper-1";
+        }
+        if (asrMaxSeconds <= 0) {
+            asrMaxSeconds = 8;
+        }
+        asrMaxSeconds = Math.clamp(asrMaxSeconds, 2, 20);
     }
 
     public static PlayerModelPrefs empty() {
-        return new PlayerModelPrefs("", "", "", "", "", "", "", true);
+        return new PlayerModelPrefs("", "", "", "", "", "", "", true, false, false, true, "tts-1", "whisper-1", 8);
     }
 
     public static PlayerModelPrefs defaultsForUi() {
@@ -41,11 +59,50 @@ public record PlayerModelPrefs(
                 "",
                 "",
                 "",
-                true);
+                true,
+                false,
+                false,
+                true,
+                "tts-1",
+                "whisper-1",
+                8);
     }
 
     public boolean hasLlmOverride() {
         return !llmBaseUrl.isBlank() || !llmModel.isBlank() || !llmApiKey.isBlank();
+    }
+
+    public boolean hasTtsEndpoint() {
+        return !ttsBaseUrl.isBlank() || (voiceShareLlmKey && !llmBaseUrl.isBlank());
+    }
+
+    public boolean hasAsrEndpoint() {
+        return !asrBaseUrl.isBlank() || (voiceShareLlmKey && !llmBaseUrl.isBlank());
+    }
+
+    public int asrMaxMs() {
+        return asrMaxSeconds * 1000;
+    }
+
+    /** Prefer dedicated TTS URL; else reuse LLM URL when sharing is on. */
+    public String resolvedTtsBaseUrl() {
+        if (!ttsBaseUrl.isBlank()) {
+            return ttsBaseUrl;
+        }
+        if (voiceShareLlmKey) {
+            return llmBaseUrl;
+        }
+        return "";
+    }
+
+    public String resolvedAsrBaseUrl() {
+        if (!asrBaseUrl.isBlank()) {
+            return asrBaseUrl;
+        }
+        if (voiceShareLlmKey) {
+            return llmBaseUrl;
+        }
+        return "";
     }
 
     public String resolvedTtsApiKey() {
@@ -78,7 +135,13 @@ public record PlayerModelPrefs(
                 text(voice, "ttsApiKey"),
                 text(voice, "asrBaseUrl"),
                 text(voice, "asrApiKey"),
-                share);
+                share,
+                bool(voice, "ttsEnabled", false),
+                bool(voice, "asrEnabled", false),
+                bool(voice, "systemTtsFallback", true),
+                text(voice, "ttsModel"),
+                text(voice, "asrModel"),
+                intVal(voice, "asrMaxSeconds", 8));
     }
 
     public String toJson() {
@@ -93,6 +156,12 @@ public record PlayerModelPrefs(
         voice.addProperty("asrBaseUrl", asrBaseUrl);
         voice.addProperty("asrApiKey", asrApiKey);
         voice.addProperty("shareLlmApiKey", voiceShareLlmKey);
+        voice.addProperty("ttsEnabled", ttsEnabled);
+        voice.addProperty("asrEnabled", asrEnabled);
+        voice.addProperty("systemTtsFallback", systemTtsFallback);
+        voice.addProperty("ttsModel", ttsModel);
+        voice.addProperty("asrModel", asrModel);
+        voice.addProperty("asrMaxSeconds", asrMaxSeconds);
 
         JsonObject root = new JsonObject();
         root.add("llm", llm);
@@ -107,7 +176,11 @@ public record PlayerModelPrefs(
                 + " llmKey=" + (llmApiKey.isBlank() ? "empty" : "set")
                 + " ttsUrl=" + ttsBaseUrl
                 + " asrUrl=" + asrBaseUrl
-                + " shareKey=" + voiceShareLlmKey;
+                + " shareKey=" + voiceShareLlmKey
+                + " tts=" + ttsEnabled
+                + " asr=" + asrEnabled
+                + " sysTts=" + systemTtsFallback
+                + " asrMax=" + asrMaxSeconds;
     }
 
     private static JsonObject object(JsonObject root, String key) {
@@ -122,6 +195,24 @@ public record PlayerModelPrefs(
             return "";
         }
         return obj.get(key).getAsString();
+    }
+
+    private static boolean bool(JsonObject obj, String key, boolean fallback) {
+        if (!obj.has(key) || obj.get(key).isJsonNull()) {
+            return fallback;
+        }
+        return obj.get(key).getAsBoolean();
+    }
+
+    private static int intVal(JsonObject obj, String key, int fallback) {
+        if (!obj.has(key) || obj.get(key).isJsonNull()) {
+            return fallback;
+        }
+        try {
+            return obj.get(key).getAsInt();
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     private static String nullToEmpty(String value) {

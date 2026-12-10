@@ -1,6 +1,8 @@
 package com.example.ollamanpc.client;
 
 import com.example.ollamanpc.ai.model.ProviderSettings;
+import com.example.ollamanpc.client.voice.VoiceClient;
+import com.example.ollamanpc.client.voice.VoiceInputHandler;
 import com.example.ollamanpc.config.ModelConfig;
 import com.example.ollamanpc.config.PlayerModelFiles;
 import com.example.ollamanpc.config.PlayerModelPrefs;
@@ -12,7 +14,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Simple model settings: LLM on top, voice endpoints below.
+ * Simple model settings: LLM on the left, voice endpoints on the right.
  * Saves to {@code config/ollamanpc/player-model.json}, not the world save.
  */
 public class ModelConfigScreen extends Screen {
@@ -22,6 +24,8 @@ public class ModelConfigScreen extends Screen {
     private static final int LABEL = 0xFF9A9A9A;
     private static final int ACCENT = 0xFF55FFFF;
     private static final int WARN = 0xFFE0A040;
+    private static final int COL_WIDTH = 150;
+    private static final int GAP = 20;
 
     private final Screen parent;
 
@@ -33,6 +37,9 @@ public class ModelConfigScreen extends Screen {
     private EditBox asrUrl;
     private EditBox asrKey;
     private Checkbox shareKey;
+    private Checkbox ttsEnabled;
+    private Checkbox asrEnabled;
+    private Checkbox systemTts;
     private String status = "";
 
     public ModelConfigScreen(Screen parent) {
@@ -42,58 +49,70 @@ public class ModelConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = this.width / 2 - 160;
-        int width = 320;
+        int total = COL_WIDTH * 2 + GAP;
+        int left = this.width / 2 - total / 2;
+        int right = left + COL_WIDTH + GAP;
         PlayerModelPrefs prefs = seedPrefs();
 
-        int y = 48;
-        this.llmUrl = field(left, y, width, "llm_url");
-        this.llmUrl.setMaxLength(256);
-        this.llmUrl.setValue(prefs.llmBaseUrl());
-        y += 34;
-
-        this.llmModel = field(left, y, width, "llm_model");
-        this.llmModel.setMaxLength(128);
-        this.llmModel.setValue(prefs.llmModel());
-        y += 34;
-
-        this.llmKey = field(left, y, width, "llm_key");
-        this.llmKey.setMaxLength(256);
-        this.llmKey.setValue(prefs.llmApiKey());
-        y += 42;
-
-        this.shareKey = Checkbox.builder(Component.translatable("screen.ollamanpc.model_share_key"), this.font)
+        int y = 36;
+        this.ttsEnabled = Checkbox.builder(Component.translatable("screen.ollamanpc.model_tts_enabled"), this.font)
                 .pos(left, y)
+                .selected(prefs.ttsEnabled())
+                .build();
+        this.addRenderableWidget(this.ttsEnabled);
+        this.asrEnabled = Checkbox.builder(Component.translatable("screen.ollamanpc.model_asr_enabled"), this.font)
+                .pos(right, y)
+                .selected(prefs.asrEnabled())
+                .build();
+        this.addRenderableWidget(this.asrEnabled);
+        y += 22;
+
+        this.systemTts = Checkbox.builder(Component.translatable("screen.ollamanpc.model_system_tts"), this.font)
+                .pos(left, y)
+                .selected(prefs.systemTtsFallback())
+                .build();
+        this.addRenderableWidget(this.systemTts);
+        this.shareKey = Checkbox.builder(Component.translatable("screen.ollamanpc.model_share_key"), this.font)
+                .pos(right, y)
                 .selected(prefs.voiceShareLlmKey())
                 .onValueChange((box, selected) -> refreshVoiceKeyEditable())
                 .build();
         this.addRenderableWidget(this.shareKey);
         y += 24;
 
-        this.ttsUrl = field(left, y, width, "tts_url");
+        this.llmUrl = field(left, y, COL_WIDTH, "llm_url");
+        this.llmUrl.setMaxLength(256);
+        this.llmUrl.setValue(prefs.llmBaseUrl());
+        this.ttsUrl = field(right, y, COL_WIDTH, "tts_url");
         this.ttsUrl.setMaxLength(256);
         this.ttsUrl.setValue(prefs.ttsBaseUrl());
-        y += 34;
+        y += 30;
 
-        this.ttsKey = field(left, y, width, "tts_key");
+        this.llmModel = field(left, y, COL_WIDTH, "llm_model");
+        this.llmModel.setMaxLength(128);
+        this.llmModel.setValue(prefs.llmModel());
+        this.ttsKey = field(right, y, COL_WIDTH, "tts_key");
         this.ttsKey.setMaxLength(256);
         this.ttsKey.setValue(prefs.ttsApiKey());
-        y += 34;
+        y += 30;
 
-        this.asrUrl = field(left, y, width, "asr_url");
+        this.llmKey = field(left, y, COL_WIDTH, "llm_key");
+        this.llmKey.setMaxLength(256);
+        this.llmKey.setValue(prefs.llmApiKey());
+        this.asrUrl = field(right, y, COL_WIDTH, "asr_url");
         this.asrUrl.setMaxLength(256);
         this.asrUrl.setValue(prefs.asrBaseUrl());
-        y += 34;
+        y += 30;
 
-        this.asrKey = field(left, y, width, "asr_key");
+        this.asrKey = field(right, y, COL_WIDTH, "asr_key");
         this.asrKey.setMaxLength(256);
         this.asrKey.setValue(prefs.asrApiKey());
-        y += 40;
 
+        int buttonY = Math.min(y + 34, this.height - 28);
         this.addRenderableWidget(Button.builder(Component.translatable("screen.ollamanpc.model_save"), b -> save())
-                .bounds(left, y, 154, 20).build());
+                .bounds(left, buttonY, total / 2 - 4, 20).build());
         this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
-                .bounds(left + 166, y, 154, 20).build());
+                .bounds(left + total / 2 + 4, buttonY, total / 2 - 4, 20).build());
 
         refreshVoiceKeyEditable();
     }
@@ -111,7 +130,6 @@ public class ModelConfigScreen extends Screen {
                 ? ProviderSettings.DEFAULT_OLLAMA_MODEL
                 : snap.cloudModel();
         if (ProviderSettings.OLLAMA.equals(snap.dialogue()) && !stored.hasLlmOverride()) {
-            // Show native ollama host as /v1 for the simple UI defaults when untouched.
             url = snap.ollamaBaseUrl().endsWith("/v1")
                     ? snap.ollamaBaseUrl()
                     : snap.ollamaBaseUrl() + "/v1";
@@ -125,7 +143,13 @@ public class ModelConfigScreen extends Screen {
                 stored.ttsApiKey(),
                 stored.asrBaseUrl(),
                 stored.asrApiKey(),
-                stored.voiceShareLlmKey());
+                stored.voiceShareLlmKey(),
+                stored.ttsEnabled(),
+                stored.asrEnabled(),
+                stored.systemTtsFallback(),
+                stored.ttsModel(),
+                stored.asrModel(),
+                stored.asrMaxSeconds());
     }
 
     private EditBox field(int x, int y, int width, String name) {
@@ -160,9 +184,17 @@ public class ModelConfigScreen extends Screen {
                 share ? "" : this.ttsKey.getValue().trim(),
                 this.asrUrl.getValue().trim(),
                 share ? "" : this.asrKey.getValue().trim(),
-                share);
+                share,
+                this.ttsEnabled.selected(),
+                this.asrEnabled.selected(),
+                this.systemTts.selected(),
+                "tts-1",
+                "whisper-1",
+                PlayerModelFiles.current().asrMaxSeconds());
         if (PlayerModelFiles.save(prefs)) {
             this.status = Component.translatable("message.ollamanpc.model.saved").getString();
+            VoiceClient.clearMute();
+            VoiceInputHandler.resetTips();
         } else {
             this.status = Component.translatable("message.ollamanpc.model.save_failed").getString();
         }
@@ -171,35 +203,30 @@ public class ModelConfigScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(graphics, mouseX, mouseY, partialTick);
-        int left = this.width / 2 - 168;
-        graphics.fill(left, 16, left + 336, this.height - 12, PANEL_BG);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 22, ACCENT);
+        int total = COL_WIDTH * 2 + GAP;
+        int left = this.width / 2 - total / 2;
+        int right = left + COL_WIDTH + GAP;
+        graphics.fill(left - 8, 10, left + total + 8, this.height - 8, PANEL_BG);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 14, ACCENT);
 
-        int x = this.width / 2 - 160;
-        int y = 48;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_section_llm"), x, y, ACCENT, false);
-        y += 12;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_url"), x, y, LABEL, false);
-        y += 34;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_model"), x, y, LABEL, false);
-        y += 34;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_key"), x, y, LABEL, false);
-        y += 42;
-        // checkbox drawn as widget
-        y += 24;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_section_voice"), x, y - 12, ACCENT, false);
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_tts_url"), x, y, LABEL, false);
-        y += 34;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_tts_key"), x, y, LABEL, false);
-        y += 34;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_asr_url"), x, y, LABEL, false);
-        y += 34;
-        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_asr_key"), x, y, LABEL, false);
+        int y = 82;
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_section_llm"), left, y - 12, ACCENT, false);
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_section_voice"), right, y - 12, ACCENT, false);
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_url"), left, y, LABEL, false);
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_tts_url"), right, y, LABEL, false);
+        y += 30;
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_model"), left, y, LABEL, false);
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_tts_key"), right, y, LABEL, false);
+        y += 30;
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_key"), left, y, LABEL, false);
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_asr_url"), right, y, LABEL, false);
+        y += 30;
+        graphics.drawString(this.font, Component.translatable("screen.ollamanpc.model_field_asr_key"), right, y, LABEL, false);
 
         graphics.drawCenteredString(this.font,
                 Component.translatable("screen.ollamanpc.model_hint_local"),
                 this.width / 2, this.height - 48, LABEL);
-        if (this.minecraft != null && this.minecraft.hasSingleplayerServer() == false
+        if (this.minecraft != null && !this.minecraft.hasSingleplayerServer()
                 && this.minecraft.getCurrentServer() != null) {
             graphics.drawCenteredString(this.font,
                     Component.translatable("screen.ollamanpc.model_hint_dedicated"),

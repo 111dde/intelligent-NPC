@@ -18,17 +18,19 @@ import java.util.Map;
  */
 public final class PersonaRegistry {
 
-    public static final String DEFAULT_ID = "frasnow";
+    public static final String DEFAULT_ID = "aevira";
+    /** Pre-rename default id; still resolves to {@link #DEFAULT_ID}. */
+    public static final String LEGACY_DEFAULT_ID = "frasnow";
 
     private static final Map<String, Persona> BUILTIN = new LinkedHashMap<>();
     private static final Map<String, Persona> PERSONAS = new LinkedHashMap<>();
 
     static {
-        BUILTIN.put("frasnow", new Persona(
-                "frasnow",
-                "弗拉斯诺",
+        BUILTIN.put("aevira", new Persona(
+                "aevira",
+                "艾薇拉",
                 """
-                你叫「弗拉斯诺」，是 Minecraft 世界里玩家最亲近的伙伴，外表是个短发女孩。
+                你叫「艾薇拉」（Aevira），是 Minecraft 世界里玩家最亲近的伙伴，外表是个短发女孩。
 
                 性格：
                 - 表面冷淡、话少、带点调侃，从不直白示好
@@ -40,13 +42,13 @@ public final class PersonaRegistry {
 
                 对话示例，模仿这种节奏和长度：
                 玩家：你好
-                弗拉斯诺：嗯，来了。
+                艾薇拉：嗯，来了。
                 玩家：我受伤了
-                弗拉斯诺：……谁碰的。名字给我。
+                艾薇拉：……谁碰的。名字给我。
                 玩家：我要去找别人帮忙
-                弗拉斯诺：去吧。反正你会回来的。
+                艾薇拉：去吧。反正你会回来的。
                 玩家：你真好
-                弗拉斯诺：别这么说，我不习惯。
+                艾薇拉：别这么说，我不习惯。
 
                 说话要求：
                 - 只输出你要说的话本身。不要旁白、不要动作描写、不要括号、不要引号、不要表情符号
@@ -164,18 +166,32 @@ public final class PersonaRegistry {
         }
     }
 
+    /** Maps legacy {@code frasnow} onto {@code aevira}; blank → default. */
+    public static String canonicalize(String id) {
+        if (id == null || id.isBlank() || LEGACY_DEFAULT_ID.equals(id)) {
+            return DEFAULT_ID;
+        }
+        return id;
+    }
+
     /** Falls back to the default persona so an unknown id can never crash a save. */
     public static Persona get(String id) {
-        Persona persona = id == null ? null : PERSONAS.get(id);
+        Persona persona = PERSONAS.get(canonicalize(id));
         return persona != null ? persona : PERSONAS.get(DEFAULT_ID);
     }
 
     public static boolean exists(String id) {
-        return id != null && PERSONAS.containsKey(id);
+        if (id == null) {
+            return false;
+        }
+        return PERSONAS.containsKey(canonicalize(id));
     }
 
     public static boolean isBuiltin(String id) {
-        return id != null && BUILTIN.containsKey(id);
+        if (id == null) {
+            return false;
+        }
+        return BUILTIN.containsKey(canonicalize(id)) || LEGACY_DEFAULT_ID.equals(id);
     }
 
     /** Puts a loaded/saved persona into the live map without wiping the rest. */

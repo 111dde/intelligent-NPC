@@ -3,7 +3,11 @@ package com.example.ollamanpc.ai;
 import java.util.ArrayDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Caps how many model calls a world may have in flight, and per minute. */
+/**
+ * Server-authoritative caps on model HTTP calls (in-flight + per minute).
+ * Dialogue requests are issued by the server process; the client may show UX
+ * cool-downs but does not own this budget. Key material stays out of world saves.
+ */
 public final class RequestBudget {
 
     public static final int DEFAULT_IN_FLIGHT = 2;

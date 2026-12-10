@@ -122,10 +122,11 @@ public final class ModConfig {
                 .defineInRange("spawnOffset", 4, 0, 64);
         builder.pop();
 
-        builder.comment("How much text is sent to the model. Counted in characters, not tokens.")
+        builder.comment("How much text is sent to the model. Counted in characters, not tokens.",
+                        "0.6.1 uses a partitioned budget inside this total (persona hard-kept).")
                 .push("prompt");
         PROMPT_MAX_CHARS = builder
-                .comment("Hard cap for system + history. Oldest chat is dropped first.")
+                .comment("Hard cap for system + history. Soft zones share the remainder after persona.")
                 .defineInRange("maxChars", 4000, 500, 20000);
         builder.pop();
 

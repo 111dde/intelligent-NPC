@@ -1,9 +1,11 @@
 package com.example.ollamanpc.ai.model;
 
+import com.example.ollamanpc.config.PlayerModelPrefs;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -18,6 +20,21 @@ class DialogueChainTest {
     void noneSkipsTheSpareModel() {
         List<DialogueChain.Attempt> plan = DialogueChain.plan(settings("none"), Function.identity(), id -> false);
         assertEquals(List.of(DialogueChain.Stage.PRIMARY, DialogueChain.Stage.CANNED), stages(plan));
+    }
+
+    @Test
+    void planUsesUiApiKeyOverEnv() {
+        ProviderSettings openAi = settings("none").withDialogue(ProviderSettings.OPENAI);
+        PlayerModelPrefs prefs = new PlayerModelPrefs(
+                "https://api.example.com/v1", "cloud-model", "from-ui",
+                "", "", "", "", true, false, false, true, "tts-1", "whisper-1", 8);
+        List<DialogueChain.Attempt> plan = DialogueChain.plan(
+                openAi,
+                Map.of("OLLAMA_NPC_API_KEY", "from-env")::get,
+                id -> false,
+                prefs);
+        assertTrue(plan.get(0).callHttp());
+        assertEquals("from-ui", plan.get(0).route().apiKey());
     }
 
     @Test

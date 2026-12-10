@@ -6,7 +6,15 @@ license="MIT"
 modId="ollamanpc"
 version="0.1.0"
 displayName="NexusMind"
-description='''NexusMind：由本地大模型（Ollama）驱动的 Minecraft 智能伙伴。'''
+authors="Yonder"
+# Store page / source URL — finalize in 0.8.4 / 0.8.5
+# displayURL="https://example.com/nexusmind"
+description='''
+NexusMind is an AI companion for Minecraft (NeoForge).
+Dialogue uses a protocol-first endpoint (OpenAI-compatible by default; Ollama native optional).
+Ollama is NOT required. Persona is injected by the mod. Optional TTS/ASR (off by default).
+One companion per world; single-player first. MIT license.
+'''
 
 [[dependencies.ollamanpc]]
 modId="neoforge"
