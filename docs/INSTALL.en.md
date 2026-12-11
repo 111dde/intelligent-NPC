@@ -10,7 +10,7 @@ For players and pack authors. Roadmap: [Plan.md](Plan.md) (Chinese). Full featur
 | NeoForge | **21.1.x** (verified with `21.1.259`) |
 | Java | **21** |
 | GeckoLib | **4.9.x** (build uses `4.9.3`) |
-| Mod jar version | Still `0.1.0` in development; public RC/release numbers land in **0.8.4 / 0.8.5** |
+| Mod jar version | **0.8.0-rc.1** (final number in **0.8.6**) |
 
 Only this matrix is supported for the first release.
 
@@ -18,7 +18,7 @@ Only this matrix is supported for the first release.
 
 1. Install **Minecraft 1.21.1** + **NeoForge 21.1.x**.
 2. Install **GeckoLib 4.9.x** for NeoForge 1.21.1 into `mods`.
-3. Drop this mod’s jar (e.g. `ollamanpc-0.1.0.jar`) into the same `mods` folder.
+3. Drop this mod’s jar (e.g. `ollamanpc-0.8.0-rc.1.jar`) into the same `mods` folder.
 4. Launch.
 
 **Ollama is not required.** Without a dialogue endpoint she still spawns, follows, and reacts; speech falls back to persona canned lines with a readable reason.
@@ -46,12 +46,14 @@ Off by default. Enable in model settings; PTT defaults to **V**. Whether audio l
 
 ## 6. Multiplayer boundary (first release)
 
-Single-player is the primary experience. LAN/dedicated can run, but there is still **one companion per world** and only the **bound player** may change memory/persona. Full multiplayer product features are **out of scope** for 0.8.
+Single-player is the primary experience. LAN/dedicated can run, but there is still **one companion per world** and only the **bound player** may change memory/persona or open the private dialogue panel; others see in-world bubbles at most. Full multiplayer product features are **out of scope** for 0.8.
 
 ## 7. Privacy (short)
 
 | Data | Where |
 | --- | --- |
-| API keys / endpoint prefs | Install config only |
+| API keys / endpoint prefs | Install config only (**not** world saves) |
 | Memory, affinity, chat history | World save (server authority) |
 | Dialogue content sent to the model | Your configured `baseUrl` |
+
+Store-page paste: [STORE_PRIVACY.md](STORE_PRIVACY.md). Security audit: [SECURITY_CHECKLIST.md](SECURITY_CHECKLIST.md).

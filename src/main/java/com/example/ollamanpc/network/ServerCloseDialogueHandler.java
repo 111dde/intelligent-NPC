@@ -18,10 +18,11 @@ public final class ServerCloseDialogueHandler {
             if (!(entity instanceof AiNpcEntity npc)) {
                 return;
             }
-            npc.setPanelOpen(false);
+            // Panel open state is shared on the entity; only the bound writer may change it.
             if (!CompanionTracker.mayWrite(player, npc)) {
                 return;
             }
+            npc.setPanelOpen(false);
             Sessions.end(npc);
         });
     }

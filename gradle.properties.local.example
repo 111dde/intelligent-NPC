@@ -1,0 +1,11 @@
+# Machine-only Gradle overrides. Do NOT commit a filled copy.
+#
+# Preferred: put these lines in %USERPROFILE%/.gradle/gradle.properties
+# (or ~/.gradle/gradle.properties) so the project tree stays portable.
+#
+# Alternative: copy this file to gradle.properties.local and merge the
+# keys into the real gradle.properties before building on a broken JAVA_HOME.
+# (org.gradle.java.home must be visible when the Gradle daemon starts.)
+
+# org.gradle.java.home=D:/JDK21
+# org.gradle.java.installations.paths=D:/JDK21

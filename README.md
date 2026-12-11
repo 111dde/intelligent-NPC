@@ -2,7 +2,7 @@
 
 Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 OpenAI 兼容；也可接本机 Ollama `/v1` 或其它兼容服务）。**不要求必须安装 Ollama。** 人设由模组注入，不绑死某一家云。
 
-她会记住重要经历，好感会改语气和关系阶段行为，也会跟着你走。开发版 jar 版本号仍是 `0.1.0`。世界里默认只有一位（**Aevira / 艾薇拉**）。可选 TTS/ASR（默认关）。
+她会记住重要经历，好感会改语气和关系阶段行为，也会跟着你走。当前发布候选：**`0.8.0-rc.1`**。世界里默认只有一位（**Aevira / 艾薇拉**）。可选 TTS/ASR（默认关）。
 
 | 文档 | 说明 |
 | --- | --- |
@@ -11,6 +11,10 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 | [第三方许可](docs/THIRD_PARTY.md) | GeckoLib 等声明 |
 | [CHANGELOG](CHANGELOG.md) | 版本变更 |
 | [稳定清单](docs/STABLE_CHECKLIST.md) | 0.8.2 手测 / 回归对照 |
+| [安全清单](docs/SECURITY_CHECKLIST.md) | 0.8.3 Key / C/S / 隐私自查 |
+| [RC 清单](docs/RC_CHECKLIST.md) | 0.8.4 可移植构建 / 干净实例 |
+| [商店页文案](docs/STORE_PAGE.md) | CurseForge / Modrinth 草稿 |
+| [商店隐私草稿](docs/STORE_PRIVACY.md) | 隐私段可粘贴 |
 | [开发计划](docs/Plan.md) | 路线图与验收 |
 | [English README](README.en.md) | English overview |
 
@@ -19,7 +23,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 | 项目 | 版本 |
 | --- | --- |
 | 模组 ID | `ollamanpc` |
-| 模组版本（开发中） | 0.1.0 |
+| 模组版本 | **0.8.0-rc.1** |
 | Minecraft | **1.21.1** |
 | NeoForge | **21.1.x**（验证过 21.1.259） |
 | Java | **21** |
@@ -31,7 +35,14 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 
 自定义人设保存在安装目录的 `config/ollamanpc/personas/{id}.json`。同名文件可覆盖已加载的自定义条目；内置 id 不允许被文件覆盖写入。
 
-**多人：** 首发以**单人**为主。局域网/专用服可运行，但非绑定玩家不能改记忆与人设。详见 [INSTALL.md §7](docs/INSTALL.md)。
+**多人：** 首发以**单人**为主。局域网/专用服可运行，但非绑定玩家不能改记忆与人设，也不能打开私密对话面板。详见 [INSTALL.md §7](docs/INSTALL.md)。
+
+## 隐私
+
+- **API Key / 端点偏好**只在本机安装目录（如 `config/ollamanpc/player-model.json`）或环境变量里，**不写入世界存档**，也不进常规日志（日志只记 `set` / `empty`）。
+- **对话与可选语音**是否离开本机，完全取决于你配置的地址：本机端点（如 Ollama）则留在本机；远程 OpenAI 兼容端点则发往该服务，并遵循其隐私政策。TTS/ASR 默认关闭。
+- **记忆、好感、对话历史**在世界存档，由服务端管理；仅绑定玩家可改记忆与人设。
+- 商店页可用文案见 [docs/STORE_PRIVACY.md](docs/STORE_PRIVACY.md)。更细路径表见 [INSTALL.md §8](docs/INSTALL.md)。
 
 ## 当前能做什么
 
@@ -53,8 +64,9 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 | 方向 | 现在 |
 | --- | --- |
 | 多名 NPC / 每人一位伙伴 | 世界唯一伙伴；首发不主打多人 |
-| 商店页最终素材 | 0.8.4 再定；图标占位可后补 |
-| 可移植构建去本机路径 | 0.8.4 |
+| 实机商店截图 / 短演示 | 见 `docs/store/`；可后补 |
+| 跨模组工具总线 | 0.8.5 |
+| 正式商店上架 | 0.8.6 |
 
 ## 你需要准备什么
 
@@ -74,14 +86,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 
 ## 开发环境
 
-本仓库的 Gradle 配置按当前这台开发机写过，换机器时先改两处：
-
-- `gradle.properties` 里的 `org.gradle.java.home` 和 `org.gradle.java.installations.paths` 指向本机 JDK 21。路径用正斜杠，例如 `D:/JDK21`。
-- `gradle/wrapper/gradle-wrapper.properties` 里的 `distributionUrl` 目前指向本机文件 `D:/tools/gradle-8.10.2-bin.zip`。把这份压缩包放到同一路径，或改回官方地址：
-
-  ```properties
-  distributionUrl=https\://services.gradle.org/distributions/gradle-8.10.2-bin.zip
-  ```
+需要 **JDK 21**（`JAVA_HOME` 指向有效安装）。仓库内 Gradle 配置已可移植：Wrapper 使用官方 `gradle-8.10.2` 分发；不要把本机路径写进已跟踪的 `gradle.properties`。若系统 `JAVA_HOME` 损坏，把 `org.gradle.java.home` 写到用户目录 `~/.gradle/gradle.properties`（模板见 `gradle.properties.local.example`）。
 
 在项目根目录：
 
@@ -91,7 +96,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 .\gradlew.bat build
 ```
 
-`build` 的成品在 `build/libs/ollamanpc-0.1.0.jar`。
+`build` 的成品在 `build/libs/ollamanpc-0.8.0-rc.1.jar`。
 
 `devtools/` 是本机生成与受伤规则的探测脚本，玩游戏不需要它。
 

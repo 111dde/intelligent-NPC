@@ -175,7 +175,9 @@ public record PlayerModelPrefs(
                 + " llmModel=" + llmModel
                 + " llmKey=" + (llmApiKey.isBlank() ? "empty" : "set")
                 + " ttsUrl=" + ttsBaseUrl
+                + " ttsKey=" + (ttsApiKey.isBlank() ? "empty" : "set")
                 + " asrUrl=" + asrBaseUrl
+                + " asrKey=" + (asrApiKey.isBlank() ? "empty" : "set")
                 + " shareKey=" + voiceShareLlmKey
                 + " tts=" + ttsEnabled
                 + " asr=" + asrEnabled

@@ -114,6 +114,8 @@ class StabilitySuiteTest {
         String safe = prefs.toSafeLogLine();
         assertFalse(safe.contains("sk-secret"));
         assertTrue(safe.contains("llmKey=set"));
+        assertTrue(safe.contains("ttsKey=empty"));
+        assertTrue(safe.contains("asrKey=empty"));
 
         Route route = new Route(ProviderSettings.OPENAI, "https://api.example/v1", "m",
                 "sk-secret-should-not-log", null);

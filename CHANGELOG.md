@@ -1,8 +1,24 @@
 # Changelog
 
-本项目遵循可读的变更记录。版本号在公开 RC 前可能仍显示为开发号 `0.1.0`。
+本项目遵循可读的变更记录。当前发布候选：**`0.8.0-rc.1`**。
 
-## [Unreleased] — 0.8 产品化进行中
+## [0.8.0-rc.1] — 2026-12-11
+
+### 0.8.4 Release Candidate
+
+- 版本号改为 `0.8.0-rc.1`；`neoforge.mods.toml` 由 Gradle 注入。
+- Gradle / Wrapper 可移植：去掉写死的本机 JDK 与本地 zip；官方 `gradle-8.10.2` 分发。
+- 新增 RC / 商店文案与图标：`docs/RC_CHECKLIST.md`、`docs/STORE_PAGE.md`、`docs/store/`、`logo.png`。
+
+### 0.8.3 Security & Data Validation
+
+- 新增 [`docs/SECURITY_CHECKLIST.md`](docs/SECURITY_CHECKLIST.md)、[`docs/STORE_PRIVACY.md`](docs/STORE_PRIVACY.md)；中英 README 独立「隐私」小节。
+- 非绑定玩家不可打开私密对话面板、不接收对话历史 JSON；关面板仅绑定写入者可改实体面板状态。
+- `toSafeLogLine` 报告 `ttsKey`/`asrKey=set|empty`；动作包拒绝空/过长 action；`SecuritySuiteTest`。
+
+### 路线图调整
+
+- **0.8.5** 改为跨模组适配 / 工具总线；原「上架」后移为 **0.8.6**。MCP 仍留上架之后可选。
 
 ### 0.8.2 Stability & Compatibility
 

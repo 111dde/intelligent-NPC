@@ -4,11 +4,12 @@ license="MIT"
 
 [[mods]]
 modId="ollamanpc"
-version="0.1.0"
+version="${mod_version}"
 displayName="NexusMind"
 authors="Yonder"
-# Store page / source URL — finalize in 0.8.4 / 0.8.5
-# displayURL="https://example.com/nexusmind"
+# Public store / source URL — set when 0.8.6 listing is live
+# displayURL="https://modrinth.com/mod/nexusmind"
+logoFile="logo.png"
 description='''
 NexusMind is an AI companion for Minecraft (NeoForge).
 Dialogue uses a protocol-first endpoint (OpenAI-compatible by default; Ollama native optional).

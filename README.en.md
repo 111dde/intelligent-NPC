@@ -2,7 +2,7 @@
 
 An **LLM companion** for Minecraft. Dialogue uses a **protocol-first** endpoint (OpenAI-compatible by default; local Ollama `/v1` or other gateways also work). **Ollama is not required.** Persona is injected by the mod — not locked to one vendor.
 
-She remembers important moments, affinity changes behavior, and she follows you. Dev jar version is still `0.1.0`. One companion per world (**Aevira** by default). Optional TTS/ASR (off by default).
+She remembers important moments, affinity changes behavior, and she follows you. Release candidate: **`0.8.0-rc.1`**. One companion per world (**Aevira** by default). Optional TTS/ASR (off by default).
 
 | Doc | Purpose |
 | --- | --- |
@@ -11,6 +11,10 @@ She remembers important moments, affinity changes behavior, and she follows you.
 | [Third-party](docs/THIRD_PARTY.md) | License notices |
 | [CHANGELOG](CHANGELOG.md) | Changes |
 | [Stability checklist](docs/STABLE_CHECKLIST.md) | 0.8.2 manual / regression matrix |
+| [Security checklist](docs/SECURITY_CHECKLIST.md) | 0.8.3 key / C-S / privacy audit |
+| [RC checklist](docs/RC_CHECKLIST.md) | 0.8.4 portable build / clean instance |
+| [Store page draft](docs/STORE_PAGE.md) | CurseForge / Modrinth copy |
+| [Store privacy draft](docs/STORE_PRIVACY.md) | Privacy paste-ready |
 | [Plan](docs/Plan.md) | Roadmap (Chinese) |
 | [中文 README](README.md) | Chinese overview |
 
@@ -19,7 +23,7 @@ She remembers important moments, affinity changes behavior, and she follows you.
 | Item | Version |
 | --- | --- |
 | Mod ID | `ollamanpc` |
-| Mod version (dev) | 0.1.0 |
+| Mod version | **0.8.0-rc.1** |
 | Minecraft | **1.21.1** |
 | NeoForge | **21.1.x** (verified 21.1.259) |
 | Java | **21** |
@@ -29,7 +33,14 @@ She remembers important moments, affinity changes behavior, and she follows you.
 
 Each world has one companion. Default persona is **Aevira**; **Yukino** is also built in. Custom personas go under `config/ollamanpc/personas/{id}.json`.
 
-**Multiplayer:** single-player first. LAN/dedicated can run; only the bound player may change memory/persona. See [INSTALL.en.md](docs/INSTALL.en.md).
+**Multiplayer:** single-player first. LAN/dedicated can run; only the bound player may change memory/persona or open the private dialogue panel. See [INSTALL.en.md](docs/INSTALL.en.md).
+
+## Privacy
+
+- **API keys / endpoint prefs** live in the install folder (e.g. `config/ollamanpc/player-model.json`) or env vars — **never in world saves**, and never as raw values in normal logs (`set` / `empty` only).
+- **Whether dialogue or optional TTS/ASR leaves the machine** depends only on the URLs you configure: local endpoints stay local; remote OpenAI-compatible endpoints send traffic there under that provider’s policy. Voice is off by default.
+- **Memory, affinity, and chat history** are in the world save and server-authoritative; only the bound player may change memory/persona.
+- Store-page copy: [docs/STORE_PRIVACY.md](docs/STORE_PRIVACY.md). Path table: [INSTALL.en.md](docs/INSTALL.en.md).
 
 ## What This Version Can Do
 
@@ -51,8 +62,9 @@ Each world has one companion. Default persona is **Aevira**; **Yukino** is also 
 | Direction | Now |
 | --- | --- |
 | Several NPCs / one companion per player | One companion per world; single-player first |
-| Final store assets | 0.8.4 |
-| Fully portable Gradle paths | 0.8.4 |
+| In-game store screenshots / demo | `docs/store/` (can follow later) |
+| Cross-mod tool bus | 0.8.5 |
+| Public store upload | 0.8.6 |
 
 ## What You Need
 
@@ -66,14 +78,7 @@ See **[docs/INSTALL.en.md](docs/INSTALL.en.md)**. Short version: drop this jar +
 
 ## Dev environment
 
-Gradle paths are machine-local. On a new machine:
-
-- Point `org.gradle.java.home` and `org.gradle.java.installations.paths` in `gradle.properties` at JDK 21 (forward slashes, e.g. `D:/JDK21`).
-- `gradle/wrapper/gradle-wrapper.properties` may point at a local zip; place the same archive there or switch to the official URL:
-
-  ```properties
-  distributionUrl=https\://services.gradle.org/distributions/gradle-8.10.2-bin.zip
-  ```
+Need **JDK 21** (`JAVA_HOME`). The repo is portable: Wrapper uses the official Gradle 8.10.2 zip. Do not commit machine paths into tracked `gradle.properties`. If system `JAVA_HOME` is broken, put `org.gradle.java.home` in `~/.gradle/gradle.properties` (see `gradle.properties.local.example`).
 
 From the project root:
 
@@ -83,7 +88,7 @@ From the project root:
 .\gradlew.bat build
 ```
 
-Output jar: `build/libs/ollamanpc-0.1.0.jar`.
+Output jar: `build/libs/ollamanpc-0.8.0-rc.1.jar`.
 
 `devtools/` holds local probe scripts; not needed to play.
 

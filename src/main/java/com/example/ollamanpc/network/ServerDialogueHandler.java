@@ -2,7 +2,10 @@ package com.example.ollamanpc.network;
 
 import com.example.ollamanpc.ai.memory.Sessions;
 import com.example.ollamanpc.entity.AiNpcEntity;
+import com.example.ollamanpc.security.DialoguePanelAccess;
 import com.example.ollamanpc.world.CompanionTracker;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -25,13 +28,20 @@ public final class ServerDialogueHandler {
             if (player.distanceTo(npc) > MAX_DISTANCE || !player.hasLineOfSight(npc)) {
                 return;
             }
-            if (CompanionTracker.mayWrite(player, npc)) {
-                CompanionTracker.tryAuthorize(player, npc);
-                Sessions.begin(npc);
+            boolean mayWrite = CompanionTracker.mayWrite(player, npc);
+            if (!DialoguePanelAccess.mayOpenPrivatePanel(mayWrite)) {
+                player.sendSystemMessage(Component.translatable("message.ollamanpc.not_your_companion")
+                        .withStyle(ChatFormatting.GRAY));
+                return;
             }
+            if (!CompanionTracker.tryAuthorize(player, npc)) {
+                return;
+            }
+            Sessions.begin(npc);
             npc.setPanelOpen(true);
             PacketDistributor.sendToPlayer(player,
-                    new NpcDialoguePayload(npc.getId(), npc.conversation().toJson(40)));
+                    new NpcDialoguePayload(npc.getId(),
+                            DialoguePanelAccess.historyJsonForViewer(true, npc.conversation().toJson(40))));
         });
     }
 

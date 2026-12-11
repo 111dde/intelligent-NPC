@@ -27,7 +27,11 @@ public final class ServerActionHandler {
             if (!CompanionTracker.tryAuthorize(player, npc)) {
                 return;
             }
-            NpcInteractions.perform(player, npc, payload.action());
+            String action = payload.action();
+            if (action == null || action.isBlank() || action.length() > 64) {
+                return;
+            }
+            NpcInteractions.perform(player, npc, action);
         });
     }
 
