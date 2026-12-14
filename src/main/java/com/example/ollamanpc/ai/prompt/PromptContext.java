@@ -18,7 +18,8 @@ public record PromptContext(
         int maxChars,
         List<String> knownFacts,
         String query,
-        long nowTick
+        long nowTick,
+        String toolHint
 ) {
     public PromptContext(
             String personaPrompt,
@@ -32,7 +33,24 @@ public record PromptContext(
             int maxChars,
             List<String> knownFacts) {
         this(personaPrompt, affinity, mood, relation, episodic, recallK, snapshot, history,
-                maxChars, knownFacts, "", 0L);
+                maxChars, knownFacts, "", 0L, "");
+    }
+
+    public PromptContext(
+            String personaPrompt,
+            float affinity,
+            Mood mood,
+            String relation,
+            List<Episode> episodic,
+            int recallK,
+            WorldSnapshot snapshot,
+            List<PromptMessage> history,
+            int maxChars,
+            List<String> knownFacts,
+            String query,
+            long nowTick) {
+        this(personaPrompt, affinity, mood, relation, episodic, recallK, snapshot, history,
+                maxChars, knownFacts, query, nowTick, "");
     }
 
     public PromptContext {
@@ -46,5 +64,6 @@ public record PromptContext(
         recallK = Math.max(0, recallK);
         maxChars = Math.max(1, maxChars);
         query = query == null ? "" : query;
+        toolHint = toolHint == null ? "" : toolHint;
     }
 }

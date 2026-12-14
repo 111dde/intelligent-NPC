@@ -32,6 +32,11 @@ import com.example.ollamanpc.config.PlayerModelFiles;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.network.NpcReplyPayload;
 import com.example.ollamanpc.network.NpcSpeechPayload;
+import com.example.ollamanpc.tools.ToolCallParser;
+import com.example.ollamanpc.tools.ToolExecutor;
+import com.example.ollamanpc.tools.ToolProposal;
+import com.example.ollamanpc.tools.ToolRegistry;
+import com.example.ollamanpc.tools.ToolResult;
 import com.example.ollamanpc.world.CompanionData;
 import com.example.ollamanpc.world.CompanionTracker;
 import net.minecraft.ChatFormatting;
@@ -208,6 +213,23 @@ public final class NpcBrain {
             return;
         }
 
+        ToolProposal proposal = event || outcome.canned()
+                ? new ToolProposal("", java.util.Map.of(), outcome.text())
+                : ToolCallParser.parse(outcome.text());
+        String speechSource = proposal.speechWithoutMarker();
+        if (!event && !outcome.canned() && proposal.present() && !player.hasDisconnected()) {
+            ToolResult tool = ToolExecutor.run(player, npc, proposal);
+            if (tool.ok()) {
+                if (speechSource.isBlank()) {
+                    speechSource = tool.speech();
+                }
+                player.sendSystemMessage(Component.translatable("message.ollamanpc.tool.ok", tool.speech())
+                        .withStyle(ChatFormatting.GRAY));
+            } else {
+                player.sendSystemMessage(ToolExecutor.reason(tool).copy().withStyle(ChatFormatting.RED));
+            }
+        }
+
         int personaCap = npc.persona().maxChars() > 0 ? npc.persona().maxChars() : 80;
         ReplySanitizer.Kind kind = outcome.canned()
                 ? ReplySanitizer.Kind.CANNED
@@ -215,8 +237,8 @@ public final class NpcBrain {
         int typeCap = ReplySanitizer.effectiveCap(personaCap, kind);
         int cap = lineCap > 0 ? Math.min(lineCap, typeCap) : typeCap;
         String line = outcome.canned()
-                ? ReplySanitizer.sanitize(outcome.text(), cap, ReplySanitizer.Kind.CANNED)
-                : ReplySanitizer.sanitize(outcome.text(), cap, kind);
+                ? ReplySanitizer.sanitize(speechSource, cap, ReplySanitizer.Kind.CANNED)
+                : ReplySanitizer.sanitize(speechSource, cap, kind);
         if (line.isBlank()) {
             line = CannedLines.PLACEHOLDER;
         }
@@ -354,7 +376,8 @@ public final class NpcBrain {
                 config.promptMaxChars(),
                 known,
                 query == null ? "" : query,
-                npc.level().getGameTime()));
+                npc.level().getGameTime(),
+                ToolRegistry.promptHint(config.toolsEnabled())));
     }
 
     private static List<ChatTurn> toTurns(AssembledPrompt assembled) {

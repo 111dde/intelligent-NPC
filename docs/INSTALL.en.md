@@ -44,6 +44,10 @@ Protocol-first endpoints — not locked to one vendor.
 
 Off by default. Enable in model settings; PTT defaults to **V**. Whether audio leaves this machine depends on the TTS/ASR URLs you set.
 
+## 5b. Tool bus (optional)
+
+World config `tools.enabled` defaults on. Without other mods only builtin `nexus.look` is listed. Turn it off to keep 0.8.4 dialogue behavior. See [TOOLS.md](TOOLS.md). MCP is not required.
+
 ## 6. Multiplayer boundary (first release)
 
 Single-player is the primary experience. LAN/dedicated can run, but there is still **one companion per world** and only the **bound player** may change memory/persona or open the private dialogue panel; others see in-world bubbles at most. Full multiplayer product features are **out of scope** for 0.8.

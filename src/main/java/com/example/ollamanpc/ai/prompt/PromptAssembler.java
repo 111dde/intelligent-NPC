@@ -147,6 +147,9 @@ public final class PromptAssembler {
             out.append("\n\n").append(knownText);
         }
         out.append("\n\n").append(snapshotBlock(ctx.snapshot(), tier));
+        if (ctx.toolHint() != null && !ctx.toolHint().isBlank()) {
+            out.append("\n\n").append(ctx.toolHint().trim());
+        }
         return out.toString();
     }
 

@@ -1,0 +1,136 @@
+package com.example.ollamanpc.tools;
+
+import com.example.ollamanpc.ai.prompt.AssembledPrompt;
+import com.example.ollamanpc.ai.prompt.Mood;
+import com.example.ollamanpc.ai.prompt.PromptAssembler;
+import com.example.ollamanpc.ai.prompt.PromptContext;
+import com.example.ollamanpc.ai.memory.WorldSnapshot;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ToolBusTest {
+
+    @BeforeEach
+    void registerLook() {
+        ToolRegistry.clear();
+        ToolRegistry.register(new LookAroundTool());
+    }
+
+    @AfterEach
+    void reset() {
+        ToolRegistry.clear();
+        ToolCooldowns.clear();
+    }
+
+    @Test
+    void parserStripsMarkerAndKeepsSpeech() {
+        ToolProposal parsed = ToolCallParser.parse("先看着。[[tool:nexus.look]]");
+        assertEquals("nexus.look", parsed.toolId());
+        assertEquals("先看着。", parsed.speechWithoutMarker());
+        assertTrue(parsed.args().isEmpty());
+    }
+
+    @Test
+    void parserReadsKeyValueArgs() {
+        ToolProposal parsed = ToolCallParser.parse("[[tool:demo.x foo=bar]]");
+        assertEquals("bar", parsed.args().get("foo"));
+    }
+
+    @Test
+    void boundPlayerCanRunLook() {
+        ToolResult gate = ToolGate.check(okCtx(), new LookAroundTool(),
+                new ToolProposal("nexus.look", Map.of(), ""));
+        assertTrue(gate.ok());
+        ToolResult done = new LookAroundTool().execute(okCtx(), Map.of());
+        assertTrue(done.ok());
+        assertTrue(done.speech().contains("村庄"));
+    }
+
+    @Test
+    void unboundPlayerIsRejected() {
+        ToolContext ctx = new ToolContext(true, false, false, 2, 10, 100, 0, 40,
+                "村庄", true, "clear", "plains", "overworld");
+        ToolResult gate = ToolGate.check(ctx, new LookAroundTool(),
+                new ToolProposal("nexus.look", Map.of(), ""));
+        assertFalse(gate.ok());
+        assertEquals("message.ollamanpc.tool.not_bound", gate.reasonKey());
+    }
+
+    @Test
+    void illegalArgsAreRejected() {
+        ToolResult gate = ToolGate.check(okCtx(), new LookAroundTool(),
+                new ToolProposal("nexus.look", Map.of("force", "1"), ""));
+        assertFalse(gate.ok());
+        assertEquals("message.ollamanpc.tool.bad_args", gate.reasonKey());
+    }
+
+    @Test
+    void disabledBusDeniesEvenBoundPlayer() {
+        ToolContext ctx = new ToolContext(false, true, false, 2, 10, 100, 0, 40,
+                "村庄", true, "clear", "plains", "overworld");
+        ToolResult gate = ToolGate.check(ctx, new LookAroundTool(),
+                new ToolProposal("nexus.look", Map.of(), ""));
+        assertFalse(gate.ok());
+        assertEquals("message.ollamanpc.tool.disabled", gate.reasonKey());
+    }
+
+    @Test
+    void promptHintOmittedWhenBusOff() {
+        String hint = ToolRegistry.promptHint(false);
+        assertTrue(hint.isBlank());
+        AssembledPrompt prompt = PromptAssembler.assemble(new PromptContext(
+                "你是艾薇拉。", 10, Mood.CALM, "", List.of(), 0,
+                WorldSnapshot.empty(), List.of(), 4000, List.of(), "", 0L, hint));
+        assertFalse(prompt.system().contains("nexus.look"));
+    }
+
+    @Test
+    void promptHintListsWhitelistWhenBusOn() {
+        String hint = ToolRegistry.promptHint(true);
+        assertTrue(hint.contains("nexus.look"));
+        AssembledPrompt prompt = PromptAssembler.assemble(new PromptContext(
+                "你是艾薇拉。", 10, Mood.CALM, "", List.of(), 0,
+                WorldSnapshot.empty(), List.of(), 4000, List.of(), "", 0L, hint));
+        assertTrue(prompt.system().contains("nexus.look"));
+    }
+
+    @Test
+    void unavailableToolIsNotRegistered() {
+        ToolRegistry.register(new CompanionTool() {
+            @Override
+            public String id() {
+                return "mod.missing";
+            }
+
+            @Override
+            public String description() {
+                return "skip";
+            }
+
+            @Override
+            public boolean available() {
+                return false;
+            }
+
+            @Override
+            public ToolResult execute(ToolContext ctx, Map<String, String> args) {
+                return ToolResult.success("no");
+            }
+        });
+        assertTrue(ToolRegistry.get("mod.missing").isEmpty());
+        assertFalse(ToolRegistry.ids().contains("mod.missing"));
+    }
+
+    private static ToolContext okCtx() {
+        return new ToolContext(true, true, false, 2, 10, 100, 0, 40,
+                "村庄", true, "clear", "minecraft:plains", "minecraft:overworld");
+    }
+}

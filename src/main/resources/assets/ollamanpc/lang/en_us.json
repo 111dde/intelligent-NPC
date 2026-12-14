@@ -14,6 +14,9 @@
   "command.ollamanpc.not_loaded": "Her chunk is not loaded. Walk closer, or check /ollamanpc where.",
   "command.ollamanpc.wait": "She will stay put.",
   "command.ollamanpc.follow": "She will follow you.",
+  "command.ollamanpc.tool.list": "Available tools: %s",
+  "command.ollamanpc.tool.ok": "Tool finished: %s",
+  "command.ollamanpc.tool.player_only": "This command is player-only.",
   "message.ollamanpc.welcome": "Right-click her to talk. Chat reaches her while you look at her. The panel can follow, stay, recall, show memories, and select or create a persona.",
   "message.ollamanpc.memory.empty": "She has not kept anything important yet.",
   "message.ollamanpc.recalled": "She came back to you.",
@@ -112,5 +115,15 @@
   "message.ollamanpc.model.bad_response": "The model service reply could not be read.",
   "message.ollamanpc.model.unknown": "The model request failed.",
   "message.ollamanpc.model.queued": "I'll keep that. She's still on the last line.",
-  "message.ollamanpc.model.budget": "She can't take another line right now."
+  "message.ollamanpc.model.budget": "She can't take another line right now.",
+  "message.ollamanpc.tool.ok": "(tool) %s",
+  "message.ollamanpc.tool.denied": "That tool cannot run right now.",
+  "message.ollamanpc.tool.disabled": "The tool bus is off.",
+  "message.ollamanpc.tool.unknown": "No such tool.",
+  "message.ollamanpc.tool.unavailable": "That tool is not available.",
+  "message.ollamanpc.tool.not_bound": "Only the bound player may run tools.",
+  "message.ollamanpc.tool.spectator": "Spectators cannot run tools.",
+  "message.ollamanpc.tool.too_far": "Too far away; the tool did not run.",
+  "message.ollamanpc.tool.cooldown": "That tool was just used. Wait a moment.",
+  "message.ollamanpc.tool.bad_args": "Bad tool arguments; nothing ran."
 }

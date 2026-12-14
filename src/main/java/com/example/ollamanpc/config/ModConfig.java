@@ -45,6 +45,8 @@ public final class ModConfig {
     private static final ModConfigSpec.DoubleValue FLEE_BELOW_HEALTH;
     private static final ModConfigSpec.BooleanValue EVENTS_ENABLED;
     private static final ModConfigSpec.BooleanValue COMBAT_ASSIST;
+    private static final ModConfigSpec.BooleanValue TOOLS_ENABLED;
+    private static final ModConfigSpec.IntValue TOOL_COOLDOWN_TICKS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -172,6 +174,14 @@ public final class ModConfig {
                 .define("combatAssist", true);
         builder.pop();
 
+        builder.comment("Server tool bus. Other mods register named tools; execution is always validated here.")
+                .push("tools");
+        TOOLS_ENABLED = builder.comment("When false, tools are ignored and the prompt stays as in 0.8.4")
+                .define("enabled", true);
+        TOOL_COOLDOWN_TICKS = builder.comment("Ticks between successful uses of the same tool by the bound player")
+                .defineInRange("cooldownTicks", 40, 0, 1200);
+        builder.pop();
+
         SPEC = builder.build();
     }
 
@@ -192,7 +202,8 @@ public final class ModConfig {
                 UNEASY_AFTER_SECONDS.get(), SESSION_IDLE_SECONDS.get(), SESSION_END_DISTANCE.get(),
                 RESET_AFFINITY_ON_PERSONA_SWITCH.get(),
                 FOLLOW_ENABLED.get(), FOLLOW_MIN_AFFINITY.get(), FOLLOW_TELEPORT_BLOCKS.get(),
-                FLEE_BELOW_HEALTH.get(), EVENTS_ENABLED.get(), COMBAT_ASSIST.get());
+                FLEE_BELOW_HEALTH.get(), EVENTS_ENABLED.get(), COMBAT_ASSIST.get(),
+                TOOLS_ENABLED.get(), TOOL_COOLDOWN_TICKS.get());
     }
 
     private static Snapshot fallback() {
@@ -201,7 +212,7 @@ public final class ModConfig {
                 10.0D, 0.2D, 1.0D, 0.5D, -2.0D, 0.5D, 1.5D, 1.5D, 2.0D, 0.4D,
                 0.4D, 0.15D, 1.0D, true, 4,
                 4000, 64, 5, 120, 45, 16, false,
-                true, 0.0D, 32, 8.0D, true, true);
+                true, 0.0D, 32, 8.0D, true, true, true, 40);
     }
 
     public record Snapshot(String baseUrl, String model, int timeoutSeconds,
@@ -219,7 +230,8 @@ public final class ModConfig {
                            int uneasyAfterSeconds, int sessionIdleSeconds, int sessionEndDistance,
                            boolean resetAffinityOnPersonaSwitch,
                            boolean followEnabled, double followMinAffinity, int followTeleportBlocks,
-                           double fleeBelowHealth, boolean eventsEnabled, boolean combatAssist) {
+                           double fleeBelowHealth, boolean eventsEnabled, boolean combatAssist,
+                           boolean toolsEnabled, int toolCooldownTicks) {
     }
 
     private ModConfig() {

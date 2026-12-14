@@ -15,6 +15,7 @@ She remembers important moments, affinity changes behavior, and she follows you.
 | [RC checklist](docs/RC_CHECKLIST.md) | 0.8.4 portable build / clean instance |
 | [Store page draft](docs/STORE_PAGE.md) | CurseForge / Modrinth copy |
 | [Store privacy draft](docs/STORE_PRIVACY.md) | Privacy paste-ready |
+| [Tool bus](docs/TOOLS.md) | 0.8.5 cross-mod register + validate |
 | [Plan](docs/Plan.md) | Roadmap (Chinese) |
 | [中文 README](README.md) | Chinese overview |
 
@@ -56,6 +57,7 @@ Each world has one companion. Default persona is **Aevira**; **Yukino** is also 
 - **Scene-aware interaction:** pat / hold hands / caress face grant different affinity in combat, village, indoors, or outdoors; she holds the item you give her.
 - **Personas selectable and creatable:** default Aevira; switch to Yukino or a custom persona. Likes, dislikes, and reactions differ. Chat cannot rewrite persona fields.
 - **Optional voice (off by default):** enable TTS/ASR in model settings; hold **V** (rebindable) to talk; replies can show text and play speech. Configure your own endpoints (Key can be shared with chat). Whether audio leaves this machine depends on the endpoint you set.
+- **Tool bus (can disable):** server whitelist tools; the bound player may run `/ollamanpc tool nexus.look`. Other mods can register tools. MCP is not required. See [docs/TOOLS.md](docs/TOOLS.md).
 
 ## What This Version Does Not Do Yet
 
@@ -63,7 +65,6 @@ Each world has one companion. Default persona is **Aevira**; **Yukino** is also 
 | --- | --- |
 | Several NPCs / one companion per player | One companion per world; single-player first |
 | In-game store screenshots / demo | `docs/store/` (can follow later) |
-| Cross-mod tool bus | 0.8.5 |
 | Public store upload | 0.8.6 |
 
 ## What You Need

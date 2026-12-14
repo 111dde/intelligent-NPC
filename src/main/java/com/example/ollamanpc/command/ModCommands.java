@@ -8,6 +8,11 @@ import com.example.ollamanpc.ai.prompt.Mood;
 import com.example.ollamanpc.entity.AiNpcEntity;
 import com.example.ollamanpc.persona.PersonaRegistry;
 import com.example.ollamanpc.persona.PersonaSwitch;
+import com.example.ollamanpc.tools.ToolCallParser;
+import com.example.ollamanpc.tools.ToolExecutor;
+import com.example.ollamanpc.tools.ToolProposal;
+import com.example.ollamanpc.tools.ToolRegistry;
+import com.example.ollamanpc.tools.ToolResult;
 import com.example.ollamanpc.world.CompanionTracker;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -37,28 +42,49 @@ public final class ModCommands {
             (ctx, builder) -> SharedSuggestionProvider.suggest(
                     Arrays.stream(Mood.values()).map(Mood::id).toList(), builder);
 
+    private static final SuggestionProvider<CommandSourceStack> TOOL_IDS =
+            (ctx, builder) -> SharedSuggestionProvider.suggest(ToolRegistry.ids(), builder);
+
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("ollamanpc")
-                .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("where").executes(ModCommands::where))
-                .then(Commands.literal("recall").executes(ModCommands::recall))
+                .then(Commands.literal("where")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ModCommands::where))
+                .then(Commands.literal("recall")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ModCommands::recall))
                 .then(Commands.literal("memory")
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("dump").executes(ModCommands::dump))
                         .then(Commands.literal("clear").executes(ModCommands::clearMemory)))
                 .then(Commands.literal("persona")
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(PERSONA_IDS)
                                 .executes(ModCommands::persona)))
                 .then(Commands.literal("affinity")
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("value", FloatArgumentType.floatArg(0.0F, 100.0F))
                                 .executes(ModCommands::affinity)))
                 .then(Commands.literal("mood")
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(MOOD_IDS)
                                 .executes(ModCommands::mood)))
-                .then(Commands.literal("wait").executes(ModCommands::wait))
-                .then(Commands.literal("follow").executes(ModCommands::follow)));
+                .then(Commands.literal("wait")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ModCommands::wait))
+                .then(Commands.literal("follow")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ModCommands::follow))
+                .then(Commands.literal("tool")
+                        .then(Commands.literal("list").executes(ModCommands::listTools))
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .suggests(TOOL_IDS)
+                                .executes(ModCommands::runTool)
+                                .then(Commands.argument("args", StringArgumentType.greedyString())
+                                        .executes(ModCommands::runTool)))));
     }
 
     private static int where(CommandContext<CommandSourceStack> ctx) {
@@ -194,6 +220,43 @@ public final class ModCommands {
         }
         npc.setOrderedWait(false);
         ctx.getSource().sendSuccess(() -> Component.translatable("command.ollamanpc.follow"), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int listTools(CommandContext<CommandSourceStack> ctx) {
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "command.ollamanpc.tool.list", String.join(", ", ToolRegistry.ids())), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int runTool(CommandContext<CommandSourceStack> ctx) {
+        if (!(ctx.getSource().getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) {
+            ctx.getSource().sendFailure(Component.translatable("command.ollamanpc.tool.player_only"));
+            return 0;
+        }
+        AiNpcEntity npc = requireNpc(ctx);
+        if (npc == null) {
+            return 0;
+        }
+        String id = StringArgumentType.getString(ctx, "id");
+        String extra = "";
+        try {
+            extra = StringArgumentType.getString(ctx, "args");
+        } catch (IllegalArgumentException ignored) {
+            extra = "";
+        }
+        String raw = extra == null || extra.isBlank()
+                ? "[[tool:" + id + "]]"
+                : "[[tool:" + id + " " + extra.trim() + "]]";
+        ToolProposal proposal = ToolCallParser.parse(raw);
+        ToolResult result = ToolExecutor.run(player, npc, proposal);
+        if (!result.ok()) {
+            ctx.getSource().sendFailure(ToolExecutor.reason(result));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "command.ollamanpc.tool.ok", result.speech()), false);
+        npc.showSpeech(result.speech(), 80);
         return Command.SINGLE_SUCCESS;
     }
 

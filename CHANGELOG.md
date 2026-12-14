@@ -2,6 +2,14 @@
 
 本项目遵循可读的变更记录。当前发布候选：**`0.8.0-rc.1`**。
 
+## [Unreleased] — 0.8 产品化进行中
+
+### 0.8.5 Cross-mod / 工具总线
+
+- 服务端 `ToolRegistry`：命名工具、白名单、绑定/距离/冷却/参数校验；`tools.enabled` 可关。
+- 内置 `nexus.look`；缺 JEI 时静默跳过 `nexus.modhint`。
+- 绑定玩家 `/ollamanpc tool`；模型可提议 `[[tool:id]]`。文档 [docs/TOOLS.md](docs/TOOLS.md)。不依赖 MCP。
+
 ## [0.8.0-rc.1] — 2026-12-11
 
 ### 0.8.4 Release Candidate

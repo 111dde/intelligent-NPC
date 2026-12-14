@@ -85,6 +85,10 @@
 - 内置 id（如 `aevira`、`yukino`）不能被文件覆盖；请另存新 id。
 - 旧存档里的 `frasnow` 会映射为 `aevira`。
 
+## 6b. 工具总线（可选）
+
+世界配置 `tools.enabled` 默认开。无其它模组时只有内置 `nexus.look`。关闭后对话体验与 0.8.4 相同。说明见 [TOOLS.md](TOOLS.md)。不要求 MCP。
+
 ## 7. 多人 / 局域网（首发边界）
 
 - **主打单人。**
