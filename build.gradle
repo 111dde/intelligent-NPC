@@ -4,10 +4,10 @@ plugins {
 }
 
 version = '0.8.0-rc.1'
-group = 'com.example.ollamanpc'
+group = 'com.example.nexusmind'
 
 base {
-    archivesName = 'ollamanpc'
+    archivesName = 'nexusmind'
 }
 
 java {
@@ -37,7 +37,7 @@ neoForge {
     }
 
     mods {
-        ollamanpc {
+        nexusmind {
             sourceSet sourceSets.main
         }
     }

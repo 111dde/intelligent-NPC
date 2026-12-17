@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 
 [[mods]]
-modId="ollamanpc"
+modId="nexusmind"
 version="${mod_version}"
 displayName="NexusMind"
 authors="Yonder"
@@ -17,21 +17,21 @@ Ollama is NOT required. Persona is injected by the mod. Optional TTS/ASR (off by
 One companion per world; single-player first. MIT license.
 '''
 
-[[dependencies.ollamanpc]]
+[[dependencies.nexusmind]]
 modId="neoforge"
 type="required"
 versionRange="[21.1.0,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.ollamanpc]]
+[[dependencies.nexusmind]]
 modId="minecraft"
 type="required"
 versionRange="[1.21.1,1.22)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.ollamanpc]]
+[[dependencies.nexusmind]]
 modId="geckolib"
 type="required"
 versionRange="[4.9.0,)"

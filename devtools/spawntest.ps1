@@ -84,32 +84,32 @@ Note '--- identity / count ---'
 Probe 'scoreboard objectives remove npccount'
 Probe 'scoreboard objectives add npccount dummy'
 Probe 'scoreboard players set #total npccount 0'
-Probe 'execute as @e[type=ollamanpc:ai_npc] run scoreboard players add #total npccount 1'
+Probe 'execute as @e[type=nexusmind:ai_npc] run scoreboard players add #total npccount 1'
 Probe 'scoreboard players get #total npccount'
-Probe 'data get entity @e[type=ollamanpc:ai_npc,limit=1] Pos'
-Probe 'data get entity @e[type=ollamanpc:ai_npc,limit=1] PersistenceRequired'
-Probe 'data get entity @e[type=ollamanpc:ai_npc,limit=1] Health'
+Probe 'data get entity @e[type=nexusmind:ai_npc,limit=1] Pos'
+Probe 'data get entity @e[type=nexusmind:ai_npc,limit=1] PersistenceRequired'
+Probe 'data get entity @e[type=nexusmind:ai_npc,limit=1] Health'
 
 # 100 raw damage per hit, spaced past the 20-tick invulnerability window.
 Note '--- damage floor ---'
-Probe 'damage @e[type=ollamanpc:ai_npc,limit=1] 100 minecraft:generic'
+Probe 'damage @e[type=nexusmind:ai_npc,limit=1] 100 minecraft:generic'
 Start-Sleep -Seconds 2
-Probe 'data get entity @e[type=ollamanpc:ai_npc,limit=1] Health'
-Probe 'damage @e[type=ollamanpc:ai_npc,limit=1] 100 minecraft:generic'
+Probe 'data get entity @e[type=nexusmind:ai_npc,limit=1] Health'
+Probe 'damage @e[type=nexusmind:ai_npc,limit=1] 100 minecraft:generic'
 Start-Sleep -Seconds 2
-Probe 'damage @e[type=ollamanpc:ai_npc,limit=1] 100 minecraft:generic'
+Probe 'damage @e[type=nexusmind:ai_npc,limit=1] 100 minecraft:generic'
 Start-Sleep -Seconds 2
-Probe 'data get entity @e[type=ollamanpc:ai_npc,limit=1] Health'
-Probe 'data get entity @e[type=ollamanpc:ai_npc,limit=1] DeathTime'
-Probe 'execute if entity @e[type=ollamanpc:ai_npc] run say STILL_ALIVE'
+Probe 'data get entity @e[type=nexusmind:ai_npc,limit=1] Health'
+Probe 'data get entity @e[type=nexusmind:ai_npc,limit=1] DeathTime'
+Probe 'execute if entity @e[type=nexusmind:ai_npc] run say STILL_ALIVE'
 
 # Mob damage uses its own multiplier (0.4 by default), unlike the 0.15 environment one.
 Note '--- mob damage multiplier ---'
-Probe 'data merge entity @e[type=ollamanpc:ai_npc,limit=1] {Health:20.0f}'
+Probe 'data merge entity @e[type=nexusmind:ai_npc,limit=1] {Health:20.0f}'
 Probe 'summon minecraft:pig 5 142 1'
-Probe 'damage @e[type=ollamanpc:ai_npc,limit=1] 10 minecraft:mob_attack by @e[type=pig,limit=1]'
+Probe 'damage @e[type=nexusmind:ai_npc,limit=1] 10 minecraft:mob_attack by @e[type=pig,limit=1]'
 Start-Sleep -Seconds 2
-Probe 'data get entity @e[type=ollamanpc:ai_npc,limit=1] Health'
+Probe 'data get entity @e[type=nexusmind:ai_npc,limit=1] Health'
 
 Note '--- save ---'
 Probe 'save-all'

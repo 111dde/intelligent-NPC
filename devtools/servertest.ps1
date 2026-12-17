@@ -26,8 +26,8 @@ while ($sw.Elapsed.TotalSeconds -lt 420) {
         [void]$sb.AppendLine($line)
         if ($line -match 'Done \(') {
             $sent = $true
-            $p.StandardInput.WriteLine('summon ollamanpc:ai_npc 0 100 0')
-            $p.StandardInput.WriteLine('data get entity @e[type=ollamanpc:ai_npc,limit=1]')
+            $p.StandardInput.WriteLine('summon nexusmind:ai_npc 0 100 0')
+            $p.StandardInput.WriteLine('data get entity @e[type=nexusmind:ai_npc,limit=1]')
             $p.StandardInput.WriteLine('list')
             $p.StandardInput.Flush()
             Start-Sleep -Seconds 4

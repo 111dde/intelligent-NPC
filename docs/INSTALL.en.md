@@ -18,7 +18,7 @@ Only this matrix is supported for the first release.
 
 1. Install **Minecraft 1.21.1** + **NeoForge 21.1.x**.
 2. Install **GeckoLib 4.9.x** for NeoForge 1.21.1 into `mods`.
-3. Drop this mod’s jar (e.g. `ollamanpc-0.8.0-rc.1.jar`) into the same `mods` folder.
+3. Drop this mod’s jar (e.g. `nexusmind-0.8.0-rc.1.jar`) into the same `mods` folder.
 4. Launch.
 
 **Ollama is not required.** Without a dialogue endpoint she still spawns, follows, and reacts; speech falls back to persona canned lines with a readable reason.
@@ -34,9 +34,9 @@ Only this matrix is supported for the first release.
 
 Protocol-first endpoints — not locked to one vendor.
 
-**Simple path:** companion panel → **Model** (or mods-list config). Save goes to `config/ollamanpc/player-model.json` on the **install** directory — **never into a world save**.
+**Simple path:** companion panel → **Model** (or mods-list config). Save goes to `config/nexusmind/player-model.json` on the **install** directory — **never into a world save**.
 
-**Advanced:** `config/ollamanpc-common.toml` `[model]` block (`openai_compatible` or `ollama`). Default `baseUrl` pointing at `127.0.0.1:11434/v1` is a convenience, not a hard dependency on Ollama.
+**Advanced:** `config/nexusmind-common.toml` `[model]` block (`openai_compatible` or `ollama`). Default `baseUrl` pointing at `127.0.0.1:11434/v1` is a convenience, not a hard dependency on Ollama.
 
 **Dedicated server:** HTTP leaves from the **server** process. Edit server-side config. Dialogue is sent to your configured endpoint.
 

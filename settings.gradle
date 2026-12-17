@@ -19,7 +19,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'ollamanpc'
+rootProject.name = 'nexusmind'
 
 // ---------------------------------------------------------------
 // 仓库重定向：ModDevGradle 会在 apply 阶段自己注入指向

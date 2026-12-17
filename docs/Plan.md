@@ -117,7 +117,7 @@ Minecraft `1.21.1` / NeoForge `21.1.x`。发布候选 jar：**`0.8.0-rc.1`**。*
 ### 0.3 Personality（已完成）
 
 - 艾薇拉（Aevira）和雪乃在游戏里就能分开：说法、喜好、厌恶，以及对同一件礼物、同一种触摸的反应不同。
-- 普通玩家能在已登记人设间切换。人设字段只来自内置表或 `config/ollamanpc/personas/` 的 JSON，对话不能改写它。
+- 普通玩家能在已登记人设间切换。人设字段只来自内置表或 `config/nexusmind/personas/` 的 JSON，对话不能改写它。
 - 这一版不加第三套内置人设；**游戏内创建/编辑人设 UI 放到 0.6 配置**。
 
 验收：换成另一个人设后，同一件礼物和同一种触摸的反应不同。换回来时，原来的人设还在。
@@ -147,7 +147,7 @@ Minecraft `1.21.1` / NeoForge `21.1.x`。发布候选 jar：**`0.8.0-rc.1`**。*
 
 - 把跟随、停留、召回、坐下、回家、记忆和人设收成伙伴面板。
 - **人设改为玩家可配置（游戏内 UI）：**
-  - **选择：** 面板列出已有人设（内置 + 玩家创建 + `config/ollamanpc/personas/` 加载的），一点即可切换到当前伙伴。
+  - **选择：** 面板列出已有人设（内置 + 玩家创建 + `config/nexusmind/personas/` 加载的），一点即可切换到当前伙伴。
   - **创建 / 编辑：** 在 UI 里填写显示名、性格提示词、喜欢/厌恶物品、可选 canned 短句等；保存后写入玩家可管理的人设文件（与现有 JSON schema 一致），并立刻出现在列表里。
   - **约束：** 生效中的人设仍只通过切换/保存整份配置更新；**对话原文不能偷偷改写人设字段**。内置人设可选用「另存为副本」再改，避免直接覆盖只读内置。切换人设时是否重置好感继续走现有配置项。
   - 权限：单人档绑定玩家可创建与切换；专用服与现有人设切换权限对齐（普通绑定玩家可用面板；调试指令仍可要 OP）。
@@ -353,7 +353,7 @@ Minecraft `1.21.1` / NeoForge `21.1.x`。发布候选 jar：**`0.8.0-rc.1`**。*
 - 至少一个内置示例工具或适配（演示注册 → 提议 → 校验 → 执行/拒绝）；文档写清扩展接口与安全边界。
 - 未装其它模组时，主体验与 0.8.4 一致；工具总线可关。
 
-**已落地：** `ToolRegistry` + `RegisterCompanionToolsEvent`；门禁 `ToolGate`；内置 `nexus.look`；JEI 缺席时跳过 `nexus.modhint`；`tools.enabled` / 冷却；绑定玩家 `/ollamanpc tool`；模型标记 `[[tool:id]]`；[TOOLS.md](TOOLS.md)；`ToolBusTest`。
+**已落地：** `ToolRegistry` + `RegisterCompanionToolsEvent`；门禁 `ToolGate`；内置 `nexus.look`；JEI 缺席时跳过 `nexus.modhint`；`tools.enabled` / 冷却；绑定玩家 `/nexusmind tool`；模型标记 `[[tool:id]]`；[TOOLS.md](TOOLS.md)；`ToolBusTest`。
 
 验收：干净实例无额外模组时行为不变；有适配时绑定玩家能触发一次白名单工具成功路径，非绑定 / 非法参数被拒；日志与文档不把 MCP 写成必选项。
 
@@ -388,7 +388,7 @@ Minecraft `1.21.1` / NeoForge `21.1.x`。发布候选 jar：**`0.8.0-rc.1`**。*
 ## 6. 原则与约束
 
 1. **服务端是真相源。** 记忆、好感、行为决策、模型调用一律在服务端完成；客户端只负责输入、UI、动画与语音播放。
-2. **游戏线程永不阻塞。** 沿用现有模式：HTTP 在 `ollamanpc-http` 线程完成，结果用 `server.execute(...)` 跳回。后续任何 provider 都必须遵守这条。
+2. **游戏线程永不阻塞。** 沿用现有模式：HTTP 在 `nexusmind-http` 线程完成，结果用 `server.execute(...)` 跳回。后续任何 provider 都必须遵守这条。
 3. **先状态机，后模型。** 模型只负责「说什么 / 可选地建议做什么」；能不能跟随、能不能开战、好感能不能涨，由确定性规则执行。
 4. **可降级。** 模型挂了，角色仍应能站着、能用短台词反应、能完成基础互动；不能整块卡死。
 5. **四个支柱都要在发布版里能玩到。** 记忆、人格、行为和关系各占一个版本。每一版都要在游戏里看出来。模型关掉后，移动、停留和避险仍然有效。
@@ -441,7 +441,7 @@ Minecraft `1.21.1` / NeoForge `21.1.x`。发布候选 jar：**`0.8.0-rc.1`**。*
 - 玩家能看见的新句子同时写入 `zh_cn.json` 和 `en_us.json`。现在仍有写死的中文。
 - README 在 0.2 改成当前能力。完整安装说明放到 **0.8**；0.6 写清面板人设与对话端点；0.7 补语音端点说明。
 - 本机 JDK 路径和 Gradle wrapper 的本地压缩包路径在 **0.8** 改回可移植的默认值。
-- 日志继续用 `[OllamaNPC]`。新增网络包时提高 `ModNetwork.PROTOCOL_VERSION`。
+- 日志继续用 `[NexusMind]`。新增网络包时提高 `ModNetwork.PROTOCOL_VERSION`。
 - 玩家输入保持为独立的 user turn，不写进 system 段。
 - JUnit 已经在用。新规则优先做成不进世界的测试。
 
@@ -564,7 +564,7 @@ P0 起对模型输出做最低校验，避免胡话进记忆：超长按 `maxCha
 把 `PersonaRegistry` 从纯硬编码改为：
 
 1. 内置两套人设作为默认资源
-2. 可选外部 JSON：`config/ollamanpc/personas/*.json`（模组配置目录，不是 datapack）
+2. 可选外部 JSON：`config/nexusmind/personas/*.json`（模组配置目录，不是 datapack）
 3. 游戏内用指令切换当前世界伙伴的 persona（仍保持世界唯一）。权限：单人档无限制；专用服需要 OP 等级 2。对话面板入口可做，但第 2 周不阻塞在 UI 上，指令优先。
 
 0.2 JSON schema（未用到的字段可空，解析时给默认值）：
@@ -583,12 +583,12 @@ dislikedItems?: string[]    # 缺省沿用凋零玫瑰 / 腐肉
 调试指令（P0 必做，否则记忆验收只能问模型碰运气）：
 
 ```text
-/ollamanpc persona <id>
-/ollamanpc memory [dump|clear]
-/ollamanpc affinity <value>
-/ollamanpc mood <id>
-/ollamanpc recall
-/ollamanpc where          # 打印 CompanionData 定位
+/nexusmind persona <id>
+/nexusmind memory [dump|clear]
+/nexusmind affinity <value>
+/nexusmind mood <id>
+/nexusmind recall
+/nexusmind where          # 打印 CompanionData 定位
 ```
 
 权限与人设切换相同。`dump` / `recall` 只打日志和系统消息，不进模型。
@@ -607,7 +607,7 @@ dislikedItems?: string[]    # 缺省沿用凋零玫瑰 / 腐肉
 
 #### 3.7 验收
 
-- 退出重进世界后，NPC 仍记得「你送过花 / 你说过要去下界」这类压缩事实，而不是只能复述最近 6 句原文。可用 `/ollamanpc recall` 直接看到条目，不必只靠问模型。
+- 退出重进世界后，NPC 仍记得「你送过花 / 你说过要去下界」这类压缩事实，而不是只能复述最近 6 句原文。可用 `/nexusmind recall` 直接看到条目，不必只靠问模型。
 - 同等对话在战斗场景与村庄室内，语气可区分（快照进 prompt）。可用测试夹具断言 `PromptAssembler` 输出含对应快照字段。
 - 旧世界存档能加载，不丢现有 `Conversation` 与好感；`CompanionData` 缺新字段时，在找到实体后回填 UUID。
 - 单轮 system + 历史总字符有上限（`prompt.maxChars`），超长时丢最旧原文、保留召回记忆与快照。

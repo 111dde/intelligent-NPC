@@ -11,7 +11,7 @@
 | 面板按钮 | 跟随 / 停留 / 召回 / 坐下 / 住所 / 记忆 / 人设 / 模型 |
 | 赠礼、摸头等 | 改好感；喜欢与讨厌的礼物反应不同 |
 | 按住说话（可选） | 开启 ASR 后，默认 **V**；识别文本进面板，与打字相同 |
-| 工具（可选） | `/ollamanpc tool list`；绑定玩家可 `/ollamanpc tool nexus.look`。见 [TOOLS.md](TOOLS.md) |
+| 工具（可选） | `/nexusmind tool list`；绑定玩家可 `/nexusmind tool nexus.look`。见 [TOOLS.md](TOOLS.md) |
 
 ## 没有模型时
 

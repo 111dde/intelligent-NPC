@@ -1,0 +1,100 @@
+package com.example.nexusmind.ai.model;
+
+import com.example.nexusmind.NexusMindMod;
+import com.example.nexusmind.config.PlayerModelFiles;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** One health probe after the server starts. Failure is told to each player once. */
+@EventBusSubscriber(modid = NexusMindMod.MODID)
+public final class ModelHealth {
+
+    private static final Set<UUID> TOLD = ConcurrentHashMap.newKeySet();
+    private static final Set<String> DOWN = ConcurrentHashMap.newKeySet();
+    private static volatile boolean failed;
+    private static volatile String providerId = ProviderSettings.OLLAMA;
+    private static volatile ErrorKind errorKind = ErrorKind.UNKNOWN;
+
+    @SubscribeEvent
+    public static void onStarted(ServerStartedEvent event) {
+        MinecraftServer server = event.getServer();
+        ProviderSettings settings = ModelSettings.current();
+        ModelRouter.health(settings, ModelRouter.ENV, PlayerModelFiles.current())
+                .whenComplete((response, error) -> {
+                    if (!server.isRunning()) {
+                        return;
+                    }
+                    server.execute(() -> {
+                        ChatResponse result = response;
+                        if (error != null || result == null) {
+                            result = ChatResponse.failure(settings.dialogueProvider(), "",
+                                    ErrorKind.UNKNOWN, "health failed");
+                        }
+                        if (result.ok()) {
+                            failed = false;
+                            markUp(result.providerId());
+                            NexusMindMod.LOGGER.info("[NexusMind] health ok provider={} model={}",
+                                    result.providerId(), result.model());
+                            return;
+                        }
+                        failed = true;
+                        providerId = result.providerId();
+                        errorKind = result.errorKind() == null ? ErrorKind.UNKNOWN : result.errorKind();
+                        markDown(providerId);
+                        NexusMindMod.LOGGER.warn("[NexusMind] health failed provider={} kind={}",
+                                providerId, errorKind);
+                        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                            tell(player);
+                        }
+                    });
+                });
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            tell(player);
+        }
+    }
+
+    private static void tell(ServerPlayer player) {
+        if (!failed || !TOLD.add(player.getUUID())) {
+            return;
+        }
+        player.sendSystemMessage(Component.translatable(messageKey(providerId, errorKind))
+                .withStyle(ChatFormatting.RED));
+    }
+
+    public static boolean isDown(String id) {
+        return id != null && DOWN.contains(id);
+    }
+
+    public static void markDown(String id) {
+        if (id != null && !id.isBlank()) {
+            DOWN.add(id);
+        }
+    }
+
+    public static void markUp(String id) {
+        if (id != null) {
+            DOWN.remove(id);
+        }
+    }
+
+    public static String messageKey(String providerId, ErrorKind kind) {
+        return ModelErrorMessages.key(providerId, kind);
+    }
+
+    private ModelHealth() {
+    }
+}

@@ -1,6 +1,6 @@
 # 第三方许可声明
 
-NexusMind（模组 ID `ollamanpc`）本身以 **MIT** 许可发布，见仓库根目录 [LICENSE](../LICENSE)。
+NexusMind（模组 ID `nexusmind`）本身以 **MIT** 许可发布，见仓库根目录 [LICENSE](../LICENSE)。
 
 下列为运行或构建时依赖的主要第三方组件。上架 CurseForge / Modrinth 时请按商店要求附带摘要；完整许可证以各上游仓库为准。
 

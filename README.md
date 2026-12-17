@@ -23,7 +23,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 
 | 项目 | 版本 |
 | --- | --- |
-| 模组 ID | `ollamanpc` |
+| 模组 ID | `nexusmind` |
 | 模组版本 | **0.8.0-rc.1** |
 | Minecraft | **1.21.1** |
 | NeoForge | **21.1.x**（验证过 21.1.259） |
@@ -32,15 +32,15 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 | 许可证 | MIT（[LICENSE](LICENSE)） |
 | 作者 | Yonder |
 
-每个世界只有一位伙伴。新生成时默认是**Aevira（艾薇拉）**。内置还有**雪乃**。对话面板的「人设」可列出、选用、创建或编辑自定义人设；内置人设只读，需另存为新 id 再改。也可用权限等级 2 的 `/ollamanpc persona <id>` 直接指定。
+每个世界只有一位伙伴。新生成时默认是**Aevira（艾薇拉）**。内置还有**雪乃**。对话面板的「人设」可列出、选用、创建或编辑自定义人设；内置人设只读，需另存为新 id 再改。也可用权限等级 2 的 `/nexusmind persona <id>` 直接指定。
 
-自定义人设保存在安装目录的 `config/ollamanpc/personas/{id}.json`。同名文件可覆盖已加载的自定义条目；内置 id 不允许被文件覆盖写入。
+自定义人设保存在安装目录的 `config/nexusmind/personas/{id}.json`。同名文件可覆盖已加载的自定义条目；内置 id 不允许被文件覆盖写入。
 
 **多人：** 首发以**单人**为主。局域网/专用服可运行，但非绑定玩家不能改记忆与人设，也不能打开私密对话面板。详见 [INSTALL.md §7](docs/INSTALL.md)。
 
 ## 隐私
 
-- **API Key / 端点偏好**只在本机安装目录（如 `config/ollamanpc/player-model.json`）或环境变量里，**不写入世界存档**，也不进常规日志（日志只记 `set` / `empty`）。
+- **API Key / 端点偏好**只在本机安装目录（如 `config/nexusmind/player-model.json`）或环境变量里，**不写入世界存档**，也不进常规日志（日志只记 `set` / `empty`）。
 - **对话与可选语音**是否离开本机，完全取决于你配置的地址：本机端点（如 Ollama）则留在本机；远程 OpenAI 兼容端点则发往该服务，并遵循其隐私政策。TTS/ASR 默认关闭。
 - **记忆、好感、对话历史**在世界存档，由服务端管理；仅绑定玩家可改记忆与人设。
 - 商店页可用文案见 [docs/STORE_PRIVACY.md](docs/STORE_PRIVACY.md)。更细路径表见 [INSTALL.md §8](docs/INSTALL.md)。
@@ -59,7 +59,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 - **场景感知的互动**：摸头 / 拉手 / 摸脸在战斗、村庄、室内、室外加的好感不同；她会收下你递出的物品。
 - **人设可选可建**：默认艾薇拉；面板可选雪乃或自创人设。喜好、厌恶和同一件礼物、同一种触摸的反应不同。对话改不了人设字段。
 - **可选语音（默认关）**：模型配置里打开 TTS/ASR；PTT（默认 **V**）按住说话；回复可同时出文字与播报。需自配端点（可与对话共用 Key）。
-- **工具总线（可关）**：服务端白名单工具；绑定玩家可用 `/ollamanpc tool nexus.look`。其它模组可注册工具。不依赖 MCP。详见 [docs/TOOLS.md](docs/TOOLS.md)。
+- **工具总线（可关）**：服务端白名单工具；绑定玩家可用 `/nexusmind tool nexus.look`。其它模组可注册工具。不依赖 MCP。详见 [docs/TOOLS.md](docs/TOOLS.md)。
 
 ## 当前还不做什么
 
@@ -97,7 +97,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 .\gradlew.bat build
 ```
 
-`build` 的成品在 `build/libs/ollamanpc-0.8.0-rc.1.jar`。
+`build` 的成品在 `build/libs/nexusmind-0.8.0-rc.1.jar`。
 
 `devtools/` 是本机生成与受伤规则的探测脚本，玩游戏不需要它。
 
@@ -105,7 +105,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 
 `spawnOnWorldStart` 默认为开。世界第一次加载时，伙伴会出现在主世界出生点附近，默认偏移 4 格。她不会因远离而消失，生命也不会降到 1 点以下。
 
-创造模式物品栏的「刷怪蛋」分类里有 **艾薇拉刷怪蛋**。世界上已经有伙伴时，对空气使用刷怪蛋会提示「她已经在这里了。」，不会再召唤一位。刷怪蛋适合自动生成被关掉、或需要把她放回一个还没有伙伴的世界时使用。
+世界上只保留 **一只** 伙伴（无刷怪蛋）。走丢、隔维或太远时，绑定玩家可执行 `/nexusmind bring` 把她瞬移到身边；对话面板里的「召回」效果相同。
 
 她会看向附近的玩家，会游泳，也会跟着绑定的玩家走。对话面板打开时她会站住。
 
@@ -170,7 +170,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 这是服务器配置，每个存档一份：
 
 ```text
-<存档目录>/serverconfig/ollamanpc-server.toml
+<存档目录>/serverconfig/nexusmind-server.toml
 ```
 
 客户端运行时，存档在 `run/saves/<世界名>/`。专用服务器则在该世界的目录下。文件在第一次进入世界后生成。改完后重新进入该世界。
@@ -209,7 +209,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
     minHealth = 1.0
 
 [spawn]
-    # 关掉后不再自动出现，用刷怪蛋放置
+    # 关掉后不再自动出现（调试用）；走丢时用 /nexusmind bring
     spawnOnWorldStart = true
     # 距离世界出生点多少格，0–64
     spawnOffset = 4
@@ -221,7 +221,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
     combatAssist = true
 ```
 
-模型端点不跟存档走，写在安装目录的 `config/ollamanpc-common.toml`：
+模型端点不跟存档走，写在安装目录的 `config/nexusmind-common.toml`：
 
 ```toml
 [model]
@@ -238,7 +238,7 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
     coldStartSeconds = 120
 ```
 
-更简单的做法：伙伴面板点「模型」，或模组列表里打开本模组配置。上面填 **对话 LLM** 的 URL / 模型名 / API Key；可勾选 **TTS / ASR**（默认关），右侧填语音地址（可与对话共用 Key/地址）。保存到本机 `config/ollamanpc/player-model.json`，**不写进世界存档**；密钥也不会进日志。专用服要在服务器本机改这份文件。
+更简单的做法：伙伴面板点「模型」，或模组列表里打开本模组配置。上面填 **对话 LLM** 的 URL / 模型名 / API Key；可勾选 **TTS / ASR**（默认关），右侧填语音地址（可与对话共用 Key/地址）。保存到本机 `config/nexusmind/player-model.json`，**不写进世界存档**；密钥也不会进日志。专用服要在服务器本机改这份文件。
 
 开启 TTS 后，她的最终台词会在客户端合成播放（OpenAI 兼容 `/audio/speech`，请求 WAV）；失败可走 Windows 系统朗读兜底，或提示后静音。开启 ASR 后，默认按住 **V**（可在控制设置改）录音：世界里或对话面板打开时均可；屏幕下方有简易进度/音量条；松开后识别，识别文本进面板用户侧，与打字同一条对话入口。最长约 8 秒（`player-model.json` 里 `asrMaxSeconds` 可调）。语音是否离开本机由你配置的端点决定。
 
@@ -252,10 +252,10 @@ Minecraft 里的**大模型伙伴**：对话走**协议优先**端点（默认 O
 
 **聊天发出去了，她没反应。** 准星要放在她身上，并且距离不超过 8 格。更远时聊天仍是普通公聊。右键对话的距离上限是 10 格，还需要看得到她。
 
-**世界上没有她。** 看 `spawnOnWorldStart` 是否为 `true`。出生点周围如果没有可站立的位置，这次会放弃，下次进入世界再试。日志里会有 `[OllamaNPC] no room for the companion`。也可以关掉自动生成，用刷怪蛋自己放。
+**世界上没有她。** 看 `spawnOnWorldStart` 是否为 `true`。出生点周围如果没有可站立的位置，这次会放弃，下次进入世界再试。日志里会有 `[NexusMind] no room for the companion`。已有定位但看不见时，用 /nexusmind bring 召回。
 
-**想换模型。** 伙伴面板点「模型」，或模组列表打开配置：填 URL、模型名和 API Key。也会写到 `config/ollamanpc/player-model.json`。进阶项仍可改 `ollamanpc-common.toml` 的 `[model]`。
+**想换模型。** 伙伴面板点「模型」，或模组列表打开配置：填 URL、模型名和 API Key。也会写到 `config/nexusmind/player-model.json`。进阶项仍可改 `nexusmind-common.toml` 的 `[model]`。
 
-**想换角色。** 对话面板点「人设」：列表里选用、创建，或编辑自定义人设；内置只能另存副本。默认有艾薇拉和雪乃。权限等级 2 可用 `/ollamanpc persona <id>`。也可手写 JSON 到 `config/ollamanpc/personas/`。
+**想换角色。** 对话面板点「人设」：列表里选用、创建，或编辑自定义人设；内置只能另存副本。默认有艾薇拉和雪乃。权限等级 2 可用 `/nexusmind persona <id>`。也可手写 JSON 到 `config/nexusmind/personas/`。
 
-**她记不住随口说的话。** 送礼，以及明确说到下界、末地或回家，会留下重要记忆。面板里的「记忆」能查看。完整结构只在 `/ollamanpc memory dump` 的日志里，这条指令需要权限等级 2。
+**她记不住随口说的话。** 送礼，以及明确说到下界、末地或回家，会留下重要记忆。面板里的「记忆」能查看。完整结构只在 `/nexusmind memory dump` 的日志里，这条指令需要权限等级 2。

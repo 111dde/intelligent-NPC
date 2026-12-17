@@ -16,8 +16,8 @@
 绑定玩家可用：
 
 ```text
-/ollamanpc tool list
-/ollamanpc tool nexus.look
+/nexusmind tool list
+/nexusmind tool nexus.look
 ```
 
 非法参数、非绑定、过远会返回可读原因；文字对话照常。
@@ -26,7 +26,7 @@
 
 ## 其它模组怎么接
 
-在自己的模组里监听 NeoForge 游戏总线事件 `com.example.ollamanpc.tools.RegisterCompanionToolsEvent`，调用 `event.register(tool)`。
+在自己的模组里监听 NeoForge 游戏总线事件 `com.example.nexusmind.tools.RegisterCompanionToolsEvent`，调用 `event.register(tool)`。
 
 实现 `CompanionTool`：
 

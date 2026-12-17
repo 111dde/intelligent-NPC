@@ -18,7 +18,7 @@
 
 1. 安装 **Minecraft 1.21.1** + **NeoForge 21.1.x**。
 2. 安装 **GeckoLib 4.9.x**（NeoForge 1.21.1 版），放入 `mods`。
-3. 放入本模组 jar（例如 `ollamanpc-0.8.0-rc.1.jar`）到同一 `mods`。
+3. 放入本模组 jar（例如 `nexusmind-0.8.0-rc.1.jar`）到同一 `mods`。
 4. 启动游戏。
 
 **不要求必须安装 Ollama。** 没有对话端点时：她仍会生成、跟随、互动；说话会降级为人设短句，并提示原因。
@@ -40,10 +40,10 @@
 
 1. 游戏内打开伙伴面板 → **模型**，或模组列表打开本模组配置。
 2. 填写对话 LLM 的 **URL / 模型名 / API Key**（本机无密钥端点可留空 Key）。
-3. 保存。写入安装目录：`config/ollamanpc/player-model.json`。  
+3. 保存。写入安装目录：`config/nexusmind/player-model.json`。  
    **不会写入世界存档**；密钥也不会进常规日志。
 
-### 进阶：`config/ollamanpc-common.toml`
+### 进阶：`config/nexusmind-common.toml`
 
 ```toml
 [model]
@@ -81,7 +81,7 @@
 
 ## 6. 人设文件
 
-- 自定义人设：`config/ollamanpc/personas/{id}.json`
+- 自定义人设：`config/nexusmind/personas/{id}.json`
 - 内置 id（如 `aevira`、`yukino`）不能被文件覆盖；请另存新 id。
 - 旧存档里的 `frasnow` 会映射为 `aevira`。
 

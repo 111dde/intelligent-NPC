@@ -23,7 +23,7 @@ She remembers important moments, affinity changes behavior, and she follows you.
 
 | Item | Version |
 | --- | --- |
-| Mod ID | `ollamanpc` |
+| Mod ID | `nexusmind` |
 | Mod version | **0.8.0-rc.1** |
 | Minecraft | **1.21.1** |
 | NeoForge | **21.1.x** (verified 21.1.259) |
@@ -32,13 +32,13 @@ She remembers important moments, affinity changes behavior, and she follows you.
 | License | MIT ([LICENSE](LICENSE)) |
 | Authors | Yonder |
 
-Each world has one companion. Default persona is **Aevira**; **Yukino** is also built in. Custom personas go under `config/ollamanpc/personas/{id}.json`.
+Each world has one companion. Default persona is **Aevira**; **Yukino** is also built in. Custom personas go under `config/nexusmind/personas/{id}.json`.
 
 **Multiplayer:** single-player first. LAN/dedicated can run; only the bound player may change memory/persona or open the private dialogue panel. See [INSTALL.en.md](docs/INSTALL.en.md).
 
 ## Privacy
 
-- **API keys / endpoint prefs** live in the install folder (e.g. `config/ollamanpc/player-model.json`) or env vars — **never in world saves**, and never as raw values in normal logs (`set` / `empty` only).
+- **API keys / endpoint prefs** live in the install folder (e.g. `config/nexusmind/player-model.json`) or env vars — **never in world saves**, and never as raw values in normal logs (`set` / `empty` only).
 - **Whether dialogue or optional TTS/ASR leaves the machine** depends only on the URLs you configure: local endpoints stay local; remote OpenAI-compatible endpoints send traffic there under that provider’s policy. Voice is off by default.
 - **Memory, affinity, and chat history** are in the world save and server-authoritative; only the bound player may change memory/persona.
 - Store-page copy: [docs/STORE_PRIVACY.md](docs/STORE_PRIVACY.md). Path table: [INSTALL.en.md](docs/INSTALL.en.md).
@@ -57,7 +57,7 @@ Each world has one companion. Default persona is **Aevira**; **Yukino** is also 
 - **Scene-aware interaction:** pat / hold hands / caress face grant different affinity in combat, village, indoors, or outdoors; she holds the item you give her.
 - **Personas selectable and creatable:** default Aevira; switch to Yukino or a custom persona. Likes, dislikes, and reactions differ. Chat cannot rewrite persona fields.
 - **Optional voice (off by default):** enable TTS/ASR in model settings; hold **V** (rebindable) to talk; replies can show text and play speech. Configure your own endpoints (Key can be shared with chat). Whether audio leaves this machine depends on the endpoint you set.
-- **Tool bus (can disable):** server whitelist tools; the bound player may run `/ollamanpc tool nexus.look`. Other mods can register tools. MCP is not required. See [docs/TOOLS.md](docs/TOOLS.md).
+- **Tool bus (can disable):** server whitelist tools; the bound player may run `/nexusmind tool nexus.look`. Other mods can register tools. MCP is not required. See [docs/TOOLS.md](docs/TOOLS.md).
 
 ## What This Version Does Not Do Yet
 
@@ -89,7 +89,7 @@ From the project root:
 .\gradlew.bat build
 ```
 
-Output jar: `build/libs/ollamanpc-0.8.0-rc.1.jar`.
+Output jar: `build/libs/nexusmind-0.8.0-rc.1.jar`.
 
 `devtools/` holds local probe scripts; not needed to play.
 
@@ -97,7 +97,7 @@ Output jar: `build/libs/ollamanpc-0.8.0-rc.1.jar`.
 
 `spawnOnWorldStart` defaults on. On first load she appears near Overworld spawn (default offset 4). She does not despawn from distance and health never goes below 1.
 
-Creative inventory has an **Aevira spawn egg**. If a companion already exists, using the egg on air says she is already here. Use it when auto-spawn is off or the world has no companion yet.
+One companion per world (no spawn egg). If she is far, in another dimension, or out of sight, the bound player can run `/nexusmind bring` — same effect as the panel **Recall** button.
 
 She looks at nearby players, swims, and follows the bound player. Opening the dialogue panel makes her stand still.
 
@@ -160,7 +160,7 @@ Player melee and arrows cannot hit her. Other mob damage defaults to 40%; fall/l
 Per-world server config:
 
 ```text
-<save>/serverconfig/ollamanpc-server.toml
+<save>/serverconfig/nexusmind-server.toml
 ```
 
 Client saves live under `run/saves/<world>/`. Dedicated servers use that world's folder. The file is created after first enter. Re-enter after edits.
@@ -204,7 +204,7 @@ Client saves live under `run/saves/<world>/`. Dedicated servers use that world's
     combatAssist = true
 ```
 
-Model endpoints are **not** per-world. They live in the install directory `config/ollamanpc-common.toml`:
+Model endpoints are **not** per-world. They live in the install directory `config/nexusmind-common.toml`:
 
 ```toml
 [model]
@@ -220,7 +220,7 @@ Model endpoints are **not** per-world. They live in the install directory `confi
     coldStartSeconds = 120
 ```
 
-Simpler path: companion panel → **Model**, or open this mod from the mods list. Top fields are **dialogue LLM** URL / model / API Key; enable **TTS / ASR** (off by default) and fill voice URLs on the right (Key/URL can be shared with chat). Saves to `config/ollamanpc/player-model.json` on this machine — **never into a world save**; keys are not logged. On dedicated servers, edit that file on the server host.
+Simpler path: companion panel → **Model**, or open this mod from the mods list. Top fields are **dialogue LLM** URL / model / API Key; enable **TTS / ASR** (off by default) and fill voice URLs on the right (Key/URL can be shared with chat). Saves to `config/nexusmind/player-model.json` on this machine — **never into a world save**; keys are not logged. On dedicated servers, edit that file on the server host.
 
 With TTS on, her final line is synthesized on the client (OpenAI-compatible `/audio/speech`, WAV). Failures can fall back to Windows system speech, or mute after one tip. With ASR on, hold **V** (Controls) to record — in-world or with the dialogue panel open; a simple meter shows progress/level. Release to transcribe; the text enters the panel as a user turn on the same dialogue path. Max about 8 seconds (`asrMaxSeconds` in `player-model.json`). Whether speech leaves this machine depends on the endpoint you configure.
 
@@ -234,10 +234,10 @@ Legacy `[ollama]`, old `dialogue` / `[model.cloud]` still map when the main conf
 
 **Chat sent, no reaction.** Crosshair on her within 8 blocks. Farther chat is public. Right-click range is 10 with line of sight.
 
-**She is missing.** Check `spawnOnWorldStart`. No standable spot near spawn skips this attempt. Log: `[OllamaNPC] no room for the companion`. Or disable auto-spawn and use the egg.
+**She is missing.** Check `spawnOnWorldStart`. No standable spot near spawn skips this attempt. Log: `[NexusMind] no room for the companion`. If she was placed but you cannot see her, use `/nexusmind bring`.
 
-**Change the model.** Panel → Model, or mods-list config: URL, model name, API Key → `player-model.json`. Advanced: `[model]` in `ollamanpc-common.toml`.
+**Change the model.** Panel → Model, or mods-list config: URL, model name, API Key → `player-model.json`. Advanced: `[model]` in `nexusmind-common.toml`.
 
-**Change the character.** Panel → Persona: apply, create, or edit customs; built-ins need a copy. Defaults Aevira and Yukino. Level 2: `/ollamanpc persona <id>`. Or drop JSON into `config/ollamanpc/personas/`.
+**Change the character.** Panel → Persona: apply, create, or edit customs; built-ins need a copy. Defaults Aevira and Yukino. Level 2: `/nexusmind persona <id>`. Or drop JSON into `config/nexusmind/personas/`.
 
-**She forgets casual talk.** Gifts and clear mentions of Nether, End, or going home leave important memory. Use panel **Memory**. Full dump: `/ollamanpc memory dump` (permission 2).
+**She forgets casual talk.** Gifts and clear mentions of Nether, End, or going home leave important memory. Use panel **Memory**. Full dump: `/nexusmind memory dump` (permission 2).
