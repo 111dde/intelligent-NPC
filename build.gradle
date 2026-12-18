@@ -52,11 +52,17 @@ repositories {
         name = 'GeckoLib'
         url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
     }
+    maven {
+        name = 'BlameJared'
+        url = 'https://maven.blamejared.com/'
+    }
     mavenCentral()
 }
 
 dependencies {
     implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.3"
+    // JEI API only — full jar comes from run/mods (do not also add runtimeOnly).
+    compileOnly "mezz.jei:jei-1.21.1-neoforge-api:19.76.1.484"
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
     testImplementation "com.google.code.gson:gson:2.10.1"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"

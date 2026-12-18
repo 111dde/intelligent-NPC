@@ -129,6 +129,34 @@ class ToolBusTest {
         assertFalse(ToolRegistry.ids().contains("mod.missing"));
     }
 
+    @Test
+    void optionalModBuiltinsStaySilentWithoutTargetMods() {
+        for (CompanionTool tool : OptionalModPresenceTool.builtins()) {
+            ToolRegistry.register(tool);
+            assertTrue(ToolRegistry.get(tool.id()).isEmpty(), tool.id());
+        }
+        assertFalse(ToolRegistry.ids().contains("nexus.create"));
+    }
+
+    @Test
+    void optionalModPresenceToolKeepsExpectedIds() {
+        List<String> ids = OptionalModPresenceTool.builtins().stream().map(CompanionTool::id).toList();
+        assertTrue(ids.contains("nexus.jade"));
+        assertTrue(ids.contains("nexus.farmersdelight"));
+        assertTrue(ids.contains("nexus.xaeroworldmap"));
+        assertTrue(ids.contains("nexus.xaerominimap"));
+        assertTrue(ids.contains("nexus.create"));
+        assertFalse(ids.contains("nexus.modhint"));
+    }
+
+    @Test
+    void itemIdNormalizeAcceptsShortAndFullIds() {
+        assertEquals("minecraft:stick", com.example.nexusmind.compat.ItemIdNormalize.normalize("stick"));
+        assertEquals("minecraft:bread", com.example.nexusmind.compat.ItemIdNormalize.normalize("minecraft:bread"));
+        assertEquals(null, com.example.nexusmind.compat.ItemIdNormalize.normalize(""));
+        assertEquals(null, com.example.nexusmind.compat.ItemIdNormalize.normalize("bad id"));
+    }
+
     private static ToolContext okCtx() {
         return new ToolContext(true, true, false, 2, 10, 100, 0, 40,
                 "村庄", true, "clear", "minecraft:plains", "minecraft:overworld");

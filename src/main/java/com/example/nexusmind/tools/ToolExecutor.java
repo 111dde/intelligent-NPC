@@ -43,7 +43,11 @@ public final class ToolExecutor {
             return gate;
         }
         try {
-            ToolResult result = tool.execute(ctx, proposal.args() == null ? Map.of() : proposal.args());
+            ToolSession session = new ToolSession(player, npc,
+                    player.level() instanceof net.minecraft.server.level.ServerLevel sl ? sl : null);
+            ToolResult result = tool.execute(ctx,
+                    proposal.args() == null ? Map.of() : proposal.args(),
+                    session);
             if (result != null && result.ok()) {
                 ToolCooldowns.mark(player.getUUID(), proposal.toolId(), now);
             }

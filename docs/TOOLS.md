@@ -6,7 +6,25 @@
 
 - 未装其它模组时，主体验与 0.8.4 相同：跟随、对话、记忆都还在。
 - 内置示例工具：`nexus.look`（环顾四周）。
-- 可选适配：仅当已加载 `jei` 时注册 `nexus.modhint`；没有 JEI **不会**报错，也不要求对方 jar。
+- 可选适配（目标模组在才注册，缺席静默跳过，**不**硬依赖对方 jar）：
+
+  | 工具 id | 检测的 mod id | 深度 | 说明 |
+  |---------|---------------|------|------|
+  | `nexus.jei.recipe` | `jei` | **真适配** | 按 `item=` 查合成/熔炼/高炉/烟熏配方；可省略参数用手持主手物品 |
+  | `nexus.jade` | `jade` | 软 | 玉 / Jade 在场提示 |
+  | `nexus.farmersdelight` | `farmersdelight` | 软 | 农夫乐事在场提示 |
+  | `nexus.xaeroworldmap` | `xaeroworldmap` | 软 | Xaero's World Map 在场提示 |
+  | `nexus.xaerominimap` | `xaerominimap` 或 `xaerominimapfair` | 软 | Xaero's MiniMap（含公平版）在场提示 |
+  | `nexus.create` | `create` | 软 | 机械动力 Create 在场提示 |
+
+  JEI 真适配示例：
+
+  ```text
+  /nexusmind tool nexus.jei.recipe item=minecraft:stick
+  [[tool:nexus.jei.recipe item=minecraft:bread]]
+  ```
+
+  服务端用原版 `RecipeManager` 查配方（专用服也可用）；JEI 插件已挂上，便于后续做「打开 JEI 配方页」等客户端能力。其余模组仍是在场提示。
 - 关闭：世界配置 `tools.enabled = false`。关掉后提示词不带工具段，指令也会拒绝执行。
 
 ## 谁可以跑
@@ -36,6 +54,29 @@
 - `execute(...)`：只在门禁通过后调用
 
 不要把 Key、完整对话原文写进工具日志。
+
+## 资源包
+
+工具总线适配的是**其它模组是否在场**，与资源包正交：
+
+- 装上述玩法模组时，它们自己的资源包 / 材质包仍可正常使用；本模组不会改写对方资源。
+- NexusMind 自身外观（`assets/nexusmind/` 下贴图、语言、geo/动画 JSON 等）可被客户端资源包按同路径覆盖。
+- 资源包**不能**代替模组 jar：没有 JEI/Create 等 jar 时，对应可选工具不会注册。
+
+## 开发环境实测记录（runClient + run/mods）
+
+环境：`run/mods` 含 JEI、Jade、农夫乐事、Xaero 地图/小地图、Create 等。日期：2026-12-18。
+
+| # | 项 | 结果 | 备注 |
+|---|----|------|------|
+| 1 | `/nexusmind tool list` | 通过 | 列出 `nexus.look`、`nexus.jei.recipe`、`nexus.jade`、`nexus.farmersdelight`、`nexus.xaeroworldmap`、`nexus.xaerominimap`、`nexus.create` |
+| 2 | `nexus.jei.recipe item=minecraft:stick` | 通过 | 竹子合成 1×木棍；木板合成 4×木棍（多木板变体） |
+| 3 | `item=minecraft:iron_ingot` | 通过 | 铁粒合成；深层铁矿石熔炼 |
+| 4 | `item=minecraft:bread` | 通过 | 小麦合成；另检出 `farmersdelight:wheat_dough`、`create:dough` 熔炼路径（RecipeManager 已吃到模组配方） |
+| 5 | 对话 `[[tool:nexus.jei.recipe item=minecraft:stick]]` | 部分 | 面板可见标记；艾薇拉有相关回复（「造根棍子？」）。配方正文以命令路径「工具完成」为准已验证 |
+| 6 | 无效物品 `minecraft:not_a_real_item_xyz` | 未完全确认 | 截图见对该字符串的交互；建议再用 `/nexusmind tool nexus.jei.recipe item=minecraft:not_a_real_item_xyz` 确认拒绝文案 |
+| 7 | 软适配在场 | 通过 | list 中 Jade / 农夫乐事 / Xaero×2 / Create 均已出现 |
+| 8 | 回归：礼物好感 | 通过 | `[礼物 面包] 好感度 +0.5` 仍正常 |
 
 ## 安全边界
 

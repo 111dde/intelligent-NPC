@@ -142,5 +142,6 @@
   "message.nexusmind.tool.spectator": "Spectators cannot run tools.",
   "message.nexusmind.tool.too_far": "Too far away; the tool did not run.",
   "message.nexusmind.tool.cooldown": "That tool was just used. Wait a moment.",
-  "message.nexusmind.tool.bad_args": "Bad tool arguments; nothing ran."
+  "message.nexusmind.tool.bad_args": "Bad tool arguments; nothing ran.",
+  "message.nexusmind.tool.jei.bad_item": "No item to look up; pass item=namespace:path or hold an item."
 }

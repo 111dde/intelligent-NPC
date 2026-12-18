@@ -24,4 +24,12 @@ public interface CompanionTool {
     }
 
     ToolResult execute(ToolContext ctx, Map<String, String> args);
+
+    /**
+     * Live overload with player/NPC/level. Default forwards to {@link #execute(ToolContext, Map)}.
+     * Deep adapters that need the world should override this.
+     */
+    default ToolResult execute(ToolContext ctx, Map<String, String> args, ToolSession session) {
+        return execute(ctx, args);
+    }
 }

@@ -353,7 +353,7 @@ Minecraft `1.21.1` / NeoForge `21.1.x`。发布候选 jar：**`0.8.0-rc.1`**。*
 - 至少一个内置示例工具或适配（演示注册 → 提议 → 校验 → 执行/拒绝）；文档写清扩展接口与安全边界。
 - 未装其它模组时，主体验与 0.8.4 一致；工具总线可关。
 
-**已落地：** `ToolRegistry` + `RegisterCompanionToolsEvent`；门禁 `ToolGate`；内置 `nexus.look`；JEI 缺席时跳过 `nexus.modhint`；`tools.enabled` / 冷却；绑定玩家 `/nexusmind tool`；模型标记 `[[tool:id]]`；[TOOLS.md](TOOLS.md)；`ToolBusTest`。
+**已落地：** `ToolRegistry` + `RegisterCompanionToolsEvent`；门禁 `ToolGate`；内置 `nexus.look`；JEI 真适配 `nexus.jei.recipe`；可选软适配 Jade / 农夫乐事 / Xaero 地图与小地图 / Create（缺席静默跳过）；`tools.enabled` / 冷却；绑定玩家 `/nexusmind tool`；模型标记 `[[tool:id]]`；[TOOLS.md](TOOLS.md)；`ToolBusTest`。
 
 验收：干净实例无额外模组时行为不变；有适配时绑定玩家能触发一次白名单工具成功路径，非绑定 / 非法参数被拒；日志与文档不把 MCP 写成必选项。
 
