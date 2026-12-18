@@ -142,10 +142,10 @@ class ToolBusTest {
     void optionalModPresenceToolKeepsExpectedIds() {
         List<String> ids = OptionalModPresenceTool.builtins().stream().map(CompanionTool::id).toList();
         assertTrue(ids.contains("nexus.jade"));
-        assertTrue(ids.contains("nexus.farmersdelight"));
         assertTrue(ids.contains("nexus.xaeroworldmap"));
         assertTrue(ids.contains("nexus.xaerominimap"));
         assertTrue(ids.contains("nexus.create"));
+        assertFalse(ids.contains("nexus.farmersdelight"));
         assertFalse(ids.contains("nexus.modhint"));
     }
 

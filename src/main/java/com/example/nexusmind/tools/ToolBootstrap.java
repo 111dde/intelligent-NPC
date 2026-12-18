@@ -1,6 +1,7 @@
 package com.example.nexusmind.tools;
 
 import com.example.nexusmind.NexusMindMod;
+import com.example.nexusmind.compat.farmersdelight.FarmersDelightRecipeTool;
 import com.example.nexusmind.compat.jei.JeiRecipeLookupTool;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -15,6 +16,7 @@ public final class ToolBootstrap {
         event.enqueueWork(() -> {
             ToolRegistry.register(new LookAroundTool());
             ToolRegistry.register(new JeiRecipeLookupTool());
+            ToolRegistry.register(new FarmersDelightRecipeTool());
             for (CompanionTool tool : OptionalModPresenceTool.builtins()) {
                 ToolRegistry.register(tool);
             }

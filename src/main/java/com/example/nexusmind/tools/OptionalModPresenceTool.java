@@ -46,11 +46,6 @@ public final class OptionalModPresenceTool implements CompanionTool {
                         "看方块或生物时，Jade 会在屏幕上给出提示。",
                         "jade"),
                 new OptionalModPresenceTool(
-                        "nexus.farmersdelight",
-                        "若已安装农夫乐事，确认模组在。无参数。",
-                        "附近能做农夫乐事那一套灶台料理。",
-                        "farmersdelight"),
-                new OptionalModPresenceTool(
                         "nexus.xaeroworldmap",
                         "若已安装 Xaero's World Map，确认模组在。无参数。",
                         "世界地图可以用 Xaero 的大地图打开。",

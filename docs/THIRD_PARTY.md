@@ -10,6 +10,7 @@ NexusMind（模组 ID `nexusmind`）本身以 **MIT** 许可发布，见仓库�
 | [Minecraft](https://www.minecraft.net/) | 游戏本体 | 专有 | Mojang / Microsoft |
 | [GeckoLib](https://github.com/bernie-g/geckolib) | 实体动画与模型 | MIT | **必需依赖**；首发 `4.9.x`（NeoForge 1.21.1） |
 | [JEI](https://github.com/mezz/JustEnoughItems) | 可选配方查询适配 | MIT | **可选**；未安装时 `nexus.jei.recipe` 不注册 |
+| [Farmer's Delight](https://github.com/vectorwing/FarmersDelight) | 可选灶台锅/砧板配方查询 | MIT | **可选**；未安装时 `nexus.farmersdelight.recipe` 不注册 |
 | JUnit 5 | 单元测试 | EPL 2.0 | 仅开发 / CI，不打进玩家运行时 jar |
 | Gson | JSON（测试与部分配置） | Apache-2.0 | 构建/测试与运行时按 classpath 实际引入为准 |
 

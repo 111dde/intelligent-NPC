@@ -10,21 +10,22 @@
 
   | 工具 id | 检测的 mod id | 深度 | 说明 |
   |---------|---------------|------|------|
-  | `nexus.jei.recipe` | `jei` | **真适配** | 按 `item=` 查合成/熔炼/高炉/烟熏配方；可省略参数用手持主手物品 |
-  | `nexus.jade` | `jade` | 软 | 玉 / Jade 在场提示 |
-  | `nexus.farmersdelight` | `farmersdelight` | 软 | 农夫乐事在场提示 |
+  | `nexus.jei.recipe` | `jei` | **真适配** | 按 `item=` 查合成/熔炼/高炉/烟熏；可省略参数用手持主手物品 |
+  | `nexus.farmersdelight.recipe` | `farmersdelight` | **真适配** | 查灶台锅烹饪与砧板切割；可按产物或砧板原料匹配 |
+  | `nexus.jade` | `jade` | 软 | 玉 / Jade 在场提示（真适配暂缓） |
   | `nexus.xaeroworldmap` | `xaeroworldmap` | 软 | Xaero's World Map 在场提示 |
   | `nexus.xaerominimap` | `xaerominimap` 或 `xaerominimapfair` | 软 | Xaero's MiniMap（含公平版）在场提示 |
   | `nexus.create` | `create` | 软 | 机械动力 Create 在场提示 |
 
-  JEI 真适配示例：
+  真适配示例：
 
   ```text
   /nexusmind tool nexus.jei.recipe item=minecraft:stick
-  [[tool:nexus.jei.recipe item=minecraft:bread]]
+  /nexusmind tool nexus.farmersdelight.recipe item=farmersdelight:cabbage
+  [[tool:nexus.farmersdelight.recipe item=farmersdelight:tomato_sauce]]
   ```
 
-  服务端用原版 `RecipeManager` 查配方（专用服也可用）；JEI 插件已挂上，便于后续做「打开 JEI 配方页」等客户端能力。其余模组仍是在场提示。
+  服务端用 `RecipeManager`（JEI 用原版合成/熔炼类型；农夫乐事用 `farmersdelight:cooking` / `cutting`）。缺对应模组时静默不注册。Jade 真适配暂缓。
 - 关闭：世界配置 `tools.enabled = false`。关掉后提示词不带工具段，指令也会拒绝执行。
 
 ## 谁可以跑
@@ -69,7 +70,7 @@
 
 | # | 项 | 结果 | 备注 |
 |---|----|------|------|
-| 1 | `/nexusmind tool list` | 通过 | 列出 `nexus.look`、`nexus.jei.recipe`、`nexus.jade`、`nexus.farmersdelight`、`nexus.xaeroworldmap`、`nexus.xaerominimap`、`nexus.create` |
+| 1 | `/nexusmind tool list` | 通过 | 当时列出 `nexus.look`、`nexus.jei.recipe`、软适配等；农夫乐事真适配后应为 `nexus.farmersdelight.recipe`（不再是软提示 id） |
 | 2 | `nexus.jei.recipe item=minecraft:stick` | 通过 | 竹子合成 1×木棍；木板合成 4×木棍（多木板变体） |
 | 3 | `item=minecraft:iron_ingot` | 通过 | 铁粒合成；深层铁矿石熔炼 |
 | 4 | `item=minecraft:bread` | 通过 | 小麦合成；另检出 `farmersdelight:wheat_dough`、`create:dough` 熔炼路径（RecipeManager 已吃到模组配方） |

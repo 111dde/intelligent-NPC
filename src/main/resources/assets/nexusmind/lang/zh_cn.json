@@ -143,5 +143,6 @@
   "message.nexusmind.tool.too_far": "离她太远，工具没有执行。",
   "message.nexusmind.tool.cooldown": "这个工具刚用过，稍后再试。",
   "message.nexusmind.tool.bad_args": "工具参数不对，没有执行。",
-  "message.nexusmind.tool.jei.bad_item": "不知道要查哪个物品；请给 item=命名空间:路径，或手里拿着物品。"
+  "message.nexusmind.tool.jei.bad_item": "不知道要查哪个物品；请给 item=命名空间:路径，或手里拿着物品。",
+  "message.nexusmind.tool.farmersdelight.bad_item": "不知道要查哪个食材；请给 item=命名空间:路径，或手里拿着物品。"
 }

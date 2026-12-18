@@ -44,3 +44,10 @@ type="optional"
 versionRange="[19.0.0,)"
 ordering="NONE"
 side="BOTH"
+
+[[dependencies.nexusmind]]
+modId="farmersdelight"
+type="optional"
+versionRange="[1.2.0,)"
+ordering="NONE"
+side="BOTH"
